@@ -38,6 +38,9 @@ export type Postulacion = {
   supervision: string | null;
   diez_horas: string | null;
   estado_planilla: string | null;
+  // Del jsonb `respuestas` (se leen sueltas para filtrar sin traer todo).
+  zona?: string | null;
+  modalidad?: string | null;
 };
 
 export type DecisionRow = {
@@ -480,6 +483,15 @@ export function cruzar(
     if (perfilPrevio && historial === 'nuevo') {
       historial = perfilPor === 'mail' ? 'baja' : 'posible';
       if (perfilPor === 'mail' && !notaBaja) notaBaja = 'Estuvo en la plataforma y ya no está; no hay baja cargada con el motivo.';
+    } else if (perfilPrevio && perfilPor === 'mail' && historial === 'posible') {
+      // El mail confirma que tuvo perfil: ya no es "posible". Pasó con alguien
+      // cuya baja de la planilla previa coincidía solo por nombre.
+      historial =
+        bajaHist?.quien === 'nuestra' ? 'baja_nuestra' : bajaHist?.quien === 'propia' ? 'baja_propia' : 'baja';
+      if (bajaHist) {
+        motivoBaja = bajaHist.quien === 'nuestra' ? 'nuestra' : bajaHist.quien === 'propia' ? 'por_el_psicologo' : 'a_definir';
+        notaBaja = bajaHist.motivo ?? notaBaja;
+      } else if (!notaBaja) notaBaja = 'Estuvo en la plataforma y ya no está; no hay baja cargada con el motivo.';
     }
 
     const faltan = minimos(p);
