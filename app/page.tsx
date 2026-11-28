@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
+import { cumpleModalidad, normalizarTexto, type Ubicacion } from '@/lib/ubicaciones';
 import { Header } from '@/components/Header';
 import { KpiSections } from '@/components/KpiSection';
 import { KpiDeltas } from '@/components/KpiDeltas';
@@ -53,8 +54,11 @@ export default function DashboardPage() {
   const [tab, setTab] = useState<TabKey>('T');
   // FilterState NUEVO: accion + situacion (no más accionable/senal)
   const [filters, setFilters] = useState<FilterState>({
-    search: '', accion: '', situacion: '', segmento: '', tendencia: '', cuadrante: '',
+    search: '', accion: '', situacion: '', segmento: '', tendencia: '', cuadrante: '', ubicacion: '', modalidad: '',
   });
+  // Ubicación y modalidad de la plataforma (app/api/talent/ubicaciones). Si
+  // falla, la Matrix anda igual sin esos filtros.
+  const [ubicaciones, setUbicaciones] = useState<Record<string, Ubicacion>>({});
 
   useEffect(() => {
     let mounted = true;
@@ -63,6 +67,14 @@ export default function DashboardPage() {
       if (!mounted) return;
       if (!session) { router.replace('/login'); return; }
       setUserEmail(session.user.email);
+      fetch('/api/talent/ubicaciones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jwt: session.access_token }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { if (mounted && j?.porId) setUbicaciones(j.porId); })
+        .catch(() => {});
 
       const { data: months } = await supabase
         .from('therapist_state')
@@ -240,7 +252,7 @@ export default function DashboardPage() {
   function clearAllFilters() {
     setFilters({
       search: filters.search,
-      accion: '', situacion: '', segmento: '', tendencia: '', cuadrante: '',
+      accion: '', situacion: '', segmento: '', tendencia: '', cuadrante: '', ubicacion: '', modalidad: '',
     });
     setTab('T');
   }
@@ -273,15 +285,20 @@ export default function DashboardPage() {
         if (filters.segmento && segmento(r.dias) !== filters.segmento) return false;
         if (filters.tendencia && r.tendencia !== filters.tendencia) return false;
         if (filters.cuadrante && r.cuadrante !== filters.cuadrante) return false;
+        if (filters.ubicacion || filters.modalidad) {
+          const u = ubicaciones[r.id];
+          if (filters.ubicacion && !normalizarTexto(u?.zonas.join(' ')).includes(normalizarTexto(filters.ubicacion))) return false;
+          if (!cumpleModalidad(u?.modalidad, filters.modalidad)) return false;
+        }
         return true;
       });
-  }, [therapists, pais, tab, filters]);
+  }, [therapists, pais, tab, filters, ubicaciones]);
 
   function handleKpiClick(filter: { accion?: AccionId; tab?: string }) {
     setFilters({
       search: filters.search,
       accion: filter.accion || '',
-      situacion: '', segmento: '', tendencia: '', cuadrante: '',
+      situacion: '', segmento: '', tendencia: '', cuadrante: '', ubicacion: '', modalidad: '',
     });
     setTab(filter.tab ? (filter.tab as TabKey) : 'T');
   }
@@ -293,7 +310,9 @@ export default function DashboardPage() {
       filters.situacion !== '' ||
       filters.segmento !== '' ||
       filters.tendencia !== '' ||
-      filters.cuadrante !== ''
+      filters.cuadrante !== '' ||
+      filters.ubicacion !== '' ||
+      filters.modalidad !== ''
     );
   }, [tab, filters]);
 
@@ -345,7 +364,7 @@ export default function DashboardPage() {
               </div>
             )}
             <TableFilters filters={filters} setFilters={setFilters} count={filtered.length} />
-            <DashboardTable data={filtered} view={view} onRowClick={setSelectedTherapist} />
+            <DashboardTable data={filtered} view={view} onRowClick={setSelectedTherapist} ubicaciones={ubicaciones} />
           </>
         )}
       </div>

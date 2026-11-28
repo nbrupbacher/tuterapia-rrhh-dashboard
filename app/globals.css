@@ -344,3 +344,6 @@ td { padding:6px 8px; font-size:12px; white-space:nowrap; vertical-align:middle;
 .tema-btn { background:var(--bg3); border:1px solid var(--bd2); color:var(--t2); border-radius:7px; padding:5px 10px; font-size:12px; cursor:pointer; white-space:nowrap; }
 .tema-btn:hover { color:var(--t); border-color:var(--ac); }
 .tema-btn:focus-visible { outline:2px solid var(--ac); outline-offset:2px; }
+
+/* Ubicación debajo del nombre (Matrix general, lib/ubicaciones.ts). */
+.ubic { font-size:10px; color:var(--t3); font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px; }

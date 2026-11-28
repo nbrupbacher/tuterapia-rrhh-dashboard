@@ -155,4 +155,8 @@ export interface FilterState {
   segmento: string;
   tendencia: string;
   cuadrante: string;
+  // Texto libre: barrio, ciudad o provincia donde atiende presencial.
+  ubicacion: string;
+  // '' · 'presencial' (incluye a quien hace las dos) · 'online' (solo online).
+  modalidad: string;
 }
