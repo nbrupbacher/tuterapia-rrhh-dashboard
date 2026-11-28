@@ -18,6 +18,7 @@ import {
   type FantasmeoRow,
   type Historial,
   type MultaRow,
+  type PerfilPlat,
   type Postulacion,
   type ProcesoRow,
   type Ter,
@@ -177,6 +178,7 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
     fants: FantasmeoRow[];
     bajas: BajaHist[];
     procs: ProcesoRow[];
+    perfiles: PerfilPlat[];
   }>({
     ters: [],
     desvs: [],
@@ -184,6 +186,7 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
     fants: [],
     bajas: [],
     procs: [],
+    perfiles: [],
   });
 
   const [busqueda, setBusqueda] = useState('');
@@ -217,7 +220,7 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
   const cargar = useCallback(async () => {
     setError(null);
     try {
-      const [p, d, ters, desvs, multas, fants, bajas, procs] = await Promise.all([
+      const [p, d, ters, desvs, multas, fants, bajas, procs, perfiles] = await Promise.all([
         leerTodo<Postulacion>('postulaciones', COLS_POST, 'postulado_at'),
         leerTodo<DecisionRow>('postulacion_decisiones', 'id,postulacion_id,decision,motivo,decidido_por,created_at'),
         leerTodo<Ter>('therapists', 'id,nombre,pais,email,activo,inicio,fecha_baja,motivo_baja'),
@@ -229,10 +232,11 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
         leerTodo<ProcesoRow>('procesos', 'id,pais,fila,mes,nombre,emails,recruiter,estado,estado_texto,fecha_ingreso').catch(
           () => [] as ProcesoRow[],
         ),
+        leerTodo<PerfilPlat>('perfiles_plataforma', 'id,pais,nombre,email').catch(() => [] as PerfilPlat[]),
       ]);
       setPosts(p);
       setDecisiones(d);
-      setBase({ ters, desvs, multas, fants, bajas, procs });
+      setBase({ ters, desvs, multas, fants, bajas, procs, perfiles });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar');
     } finally {
@@ -245,7 +249,7 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
   }, [cargar]);
 
   const cruces = useMemo(
-    () => cruzar(posts, decisiones, base.ters, base.desvs, base.multas, base.fants, base.bajas, base.procs),
+    () => cruzar(posts, decisiones, base.ters, base.desvs, base.multas, base.fants, base.bajas, base.procs, base.perfiles),
     [posts, decisiones, base],
   );
 
@@ -520,6 +524,15 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
                         </div>
                         <div className="rc-sub">{textoBajaHist(c.bajaHist)}</div>
                       </>
+                    ) : c.perfilPrevio ? (
+                      <>
+                        <div>
+                          {c.perfilPrevio.nombre} <span className="rc-sub">· por {c.perfilPor}</span>
+                        </div>
+                        <div className="rc-sub">
+                          Perfil #{c.perfilPrevio.id} inactivo{c.perfilAlta && ` · alta aprox. ${c.perfilAlta.slice(0, 7)}`} · sin baja cargada
+                        </div>
+                      </>
                     ) : (
                       <span className="rc-sub">—</span>
                     )}
@@ -703,6 +716,25 @@ function Ficha({
                   <div className="rc-sub" style={{ marginTop: 4 }}>
                     Coincide solo el nombre: puede ser otra persona. Confirmalo antes de decidir.
                     {c.otrosPorNombre.length > 0 && ` También: ${c.otrosPorNombre.map((t) => `${t.nombre} #${t.id}`).join(', ')}.`}
+                  </div>
+                )}
+              </div>
+            ) : c.perfilPrevio && !c.bajaHist ? (
+              <div className="rc-box">
+                <div>
+                  <span className={CLASE_HISTORIAL[c.historial]}>{TEXTO_HISTORIAL[c.historial]}</span> <b>{c.perfilPrevio.nombre}</b>{' '}
+                  <span className="rc-sub">
+                    #{c.perfilPrevio.id} · {c.perfilPrevio.pais} · coincide por {c.perfilPor}
+                    {c.perfilPrevio.email && c.perfilPrevio.email !== p.email.toLowerCase() && ` · en la plataforma con ${c.perfilPrevio.email}`}
+                  </span>
+                </div>
+                <div className="rc-sub" style={{ marginTop: 4 }}>
+                  Tuvo perfil en la plataforma{c.perfilAlta && ` (alta aprox. ${c.perfilAlta.slice(0, 7)})`} y hoy está inactivo. No hay baja
+                  cargada: el motivo hay que preguntarlo.
+                </div>
+                {c.perfilPor === 'nombre' && (
+                  <div className="rc-sub" style={{ marginTop: 4 }}>
+                    Coincide solo el nombre: puede ser otra persona. Confirmalo antes de decidir.
                   </div>
                 )}
               </div>
