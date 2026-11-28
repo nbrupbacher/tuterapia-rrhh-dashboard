@@ -10,11 +10,14 @@ import {
 } from '@/lib/helpers';
 import { ACCION_TEMPORAL } from '@/lib/constants-matrix';
 import { MIN_PACIENTES_1RA_SESION } from '@/lib/csvParser';
+import { textoUbicacion, type Ubicacion } from '@/lib/ubicaciones';
 
 interface DashboardTableProps {
   data: TherapistView[];
   view: View;
   onRowClick: (t: TherapistView) => void;
+  // De la plataforma, por id de terapeuta. Vacío mientras carga o si falla.
+  ubicaciones?: Record<string, Ubicacion>;
 }
 
 const PAGE_SIZE = 50;
@@ -47,7 +50,7 @@ function getSortValue(r: TherapistView, key: SortKey): number | string | null {
   return v as any;
 }
 
-export function DashboardTable({ data, view, onRowClick }: DashboardTableProps) {
+export function DashboardTable({ data, view, onRowClick, ubicaciones = {} }: DashboardTableProps) {
   const isPred = view === 'pred';
   const [sortKey, setSortKey] = useState<SortKey>(isPred ? 'score' : 'sesMes');
   const [sortDir, setSortDir] = useState<1 | -1>(-1);
@@ -152,7 +155,10 @@ export function DashboardTable({ data, view, onRowClick }: DashboardTableProps) 
 
                 return (
                   <tr key={r.id} className={rowClass(r)} onClick={() => onRowClick(r)}>
-                    <td className="c-n tn">{r.nombre}</td>
+                    <td className="c-n tn" title={textoUbicacion(ubicaciones[r.id]) || undefined}>
+                      {r.nombre}
+                      {ubicaciones[r.id] && <div className="ubic">{textoUbicacion(ubicaciones[r.id])}</div>}
+                    </td>
                     <td className="c-p"><span className={`b ${r.pais === 'AR' ? 'bar' : 'buy'}`}>{r.pais}</span></td>
                     <td className="c-sg"><span className="b bn">{segmento(r.dias)}</span></td>
                     <td className="c-pr"><span className={`pr ${cBadge.cls}`}>{cBadge.label}</span></td>
@@ -209,8 +215,9 @@ export function DashboardTable({ data, view, onRowClick }: DashboardTableProps) 
 
               return (
                 <tr key={r.id} className={rowClass(r)} onClick={() => onRowClick(r)}>
-                  <td className="c-n tn" style={{ position: 'relative' }}>
+                  <td className="c-n tn" style={{ position: 'relative' }} title={textoUbicacion(ubicaciones[r.id]) || undefined}>
                     {r.nombre}
+                    {ubicaciones[r.id] && <div className="ubic">{textoUbicacion(ubicaciones[r.id])}</div>}
                     {(r.intervencion || r.hasNotas) && (
                       <span
                         title={[r.intervencion ? 'Intervención activa' : '', r.hasNotas ? 'Tiene notas' : ''].filter(Boolean).join(' · ')}

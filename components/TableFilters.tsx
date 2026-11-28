@@ -85,6 +85,23 @@ export function TableFilters({ filters, setFilters, count }: Props) {
         <option value="Senior">Senior</option>
       </select>
 
+      <div className="sw" style={{ maxWidth: 220 }} title="Ubicaciones: barrio, ciudad o provincia donde atiende presencial (de la plataforma)">
+        <span aria-hidden="true" style={{ fontSize: 12 }}>📍</span>
+        <input
+          className="si"
+          placeholder="Ubicaciones…"
+          aria-label="Filtrar por ubicación"
+          value={filters.ubicacion}
+          onChange={(e) => update('ubicacion', e.target.value)}
+        />
+      </div>
+
+      <select value={filters.modalidad} onChange={(e) => update('modalidad', e.target.value)} aria-label="Modalidad">
+        <option value="">Modalidad: todas</option>
+        <option value="presencial">Atiende presencial</option>
+        <option value="online">Solo online</option>
+      </select>
+
       <span className="cnt">{count} terapeutas</span>
     </div>
   );

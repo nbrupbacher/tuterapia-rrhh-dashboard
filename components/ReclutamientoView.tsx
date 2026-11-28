@@ -24,6 +24,7 @@ import {
   type Ter,
   ETAPAS,
 } from '@/lib/reclutamiento';
+import { normalizarTexto } from '@/lib/ubicaciones';
 import './reclutamiento.css';
 
 /**
@@ -49,7 +50,7 @@ const MOSTRAR = 200;
 const MIN_MOTIVO = 10;
 
 const COLS_POST =
-  'id,postulado_at,pais,pais_texto,nombre,email,cuit,titulo,proceso_personal,experiencia_clinica,supervision,diez_horas,estado_planilla';
+  'id,postulado_at,pais,pais_texto,nombre,email,cuit,titulo,proceso_personal,experiencia_clinica,supervision,diez_horas,estado_planilla,zona:respuestas->>zona,modalidad:respuestas->>modalidad';
 
 type FiltroHist = 'T' | 'ya_estuvo' | Historial;
 type FiltroDec = 'T' | 'sin_decidir' | Decision;
@@ -190,6 +191,9 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
   });
 
   const [busqueda, setBusqueda] = useState('');
+  // Del form de Requisitos: "¿Dónde atiendes presencial?" y la modalidad.
+  const [ubicacion, setUbicacion] = useState('');
+  const [modalidad, setModalidad] = useState('');
   const [hist, setHist] = useState<FiltroHist>('T');
   const [dec, setDec] = useState<FiltroDec>('sin_decidir');
   const [soloMinimos, setSoloMinimos] = useState(false);
@@ -327,13 +331,21 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
       if (etapa === 'en_proceso' && !(c.proceso && ['entrevista', 'proximos_pasos', 'ultimos_pasos', 'contrato'].includes(c.proceso.estado)))
         return false;
       if (etapa !== 'T' && etapa !== 'sin_proceso' && etapa !== 'en_proceso' && c.proceso?.estado !== etapa) return false;
+      if (ubicacion && !normalizarTexto(p.zona).includes(normalizarTexto(ubicacion))) return false;
+      if (modalidad) {
+        // Texto libre del form: "Online", "Presencial", "Ambas", "online y presencial"…
+        const m = normalizarTexto(p.modalidad);
+        const presencial = m.includes('presencial') || m.includes('ambas');
+        if (modalidad === 'presencial' && !presencial) return false;
+        if (modalidad === 'online' && (presencial || !m.includes('online'))) return false;
+      }
       if (b) {
         const porCuit = bDigitos.length >= 4 && (p.cuit ?? '').includes(bDigitos);
         if (!p.nombre.toLowerCase().includes(b) && !p.email.includes(b) && !porCuit) return false;
       }
       return true;
     });
-  }, [enPeriodo, cruces, busqueda, hist, dec, soloMinimos, soloRepiten, etapa]);
+  }, [enPeriodo, cruces, busqueda, hist, dec, soloMinimos, soloRepiten, etapa, ubicacion, modalidad]);
 
   if (cargando) return <div className="empty-wrap">Cargando postulaciones…</div>;
 
@@ -435,6 +447,15 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
         <label className="rc-chk">
           <input type="checkbox" checked={soloRepiten} onChange={(e) => setSoloRepiten(e.target.checked)} /> Solo repiten
         </label>
+        <div className="sw" style={{ maxWidth: 200 }} title="Ubicaciones: lo que respondieron en '¿Dónde atiendes presencial?'">
+          <span aria-hidden="true" style={{ fontSize: 12 }}>📍</span>
+          <input className="si" placeholder="Ubicaciones…" aria-label="Filtrar por ubicación" value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} />
+        </div>
+        <select value={modalidad} onChange={(e) => setModalidad(e.target.value)} aria-label="Modalidad">
+          <option value="">Modalidad: todas</option>
+          <option value="presencial">Atiende presencial</option>
+          <option value="online">Solo online</option>
+        </select>
         {pais === 'T' && cantOtros > 0 && (
           <label className="rc-chk" title="Chile cerró. Se guardan por si alguien se muda a AR o UY.">
             <input type="checkbox" checked={otrosPaises} onChange={(e) => setOtrosPaises(e.target.checked)} /> Otros países ({cantOtros})
@@ -492,6 +513,7 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
                   <td>
                     <div style={{ fontWeight: 500 }}>{p.nombre}</div>
                     <div className="rc-sub">{p.email}</div>
+                    {p.zona && <div className="ubic" title={p.zona}>📍 {p.zona}</div>}
                   </td>
                   <td>
                     <span className={CLASE_HISTORIAL[c.historial]} style={c.historial === 'posible' ? { borderStyle: 'dashed' } : undefined}>
