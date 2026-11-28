@@ -85,6 +85,9 @@ export type BajaHist = {
   motivo: string | null;
 };
 
+/** Perfil del export de la plataforma (`perfiles_plataforma`). */
+export type PerfilPlat = { id: string; pais: 'AR' | 'UY'; nombre: string; email: string | null };
+
 /**
  * Etapa en la planilla "Proceso y Contratos" (tabla `procesos`, espejo de la
  * planilla). El orden es el del proceso; 'otro' es texto libre en el Status.
@@ -135,6 +138,13 @@ export type Cruce = {
   // Fila de "Proceso y Contratos" de esta persona: la última (la más abajo
   // en la planilla) es la etapa actual. Por mail de cualquiera de sus
   // postulaciones; si no, por nombre en el mismo país (hay que mirarlo).
+  // Perfil inactivo de la plataforma que no está en `therapists` (se fue
+  // antes de abril 2026, o sin salida cargada). Por mail (seguro) o por
+  // nombre en el mismo país (posible). `perfilAlta` es aproximada: el número
+  // de perfil es correlativo, y se toma el alta del número conocido más cercano.
+  perfilPrevio: PerfilPlat | null;
+  perfilPor: 'mail' | 'nombre' | null;
+  perfilAlta: string | null;
   proceso: ProcesoRow | null;
   procesoPor: 'mail' | 'nombre' | null;
   procesos: ProcesoRow[];
@@ -205,7 +215,36 @@ export function cruzar(
   fantasmeos: FantasmeoRow[],
   bajasHist: BajaHist[] = [],
   procesos: ProcesoRow[] = [],
+  perfiles: PerfilPlat[] = [],
 ): Map<string, Cruce> {
+  // Perfiles de la plataforma que la Matrix no tiene. Los de número mayor al
+  // último que conoce la Matrix son altas posteriores al último CSV, no bajas.
+  const idsMatrix = new Set(ters.map((t) => String(t.id)));
+  const maxIdMatrix = Math.max(0, ...ters.map((t) => Number(t.id)).filter((n) => Number.isFinite(n)));
+  const altas = ters
+    .filter((t) => t.inicio && Number.isFinite(Number(t.id)))
+    .map((t) => [Number(t.id), t.inicio as string] as const)
+    .sort((a, b) => a[0] - b[0]);
+  const altaAprox = (id: string): string | null => {
+    let mejor: string | null = null;
+    for (const [n, d] of altas) {
+      if (n <= Number(id)) mejor = d;
+      else break;
+    }
+    return mejor;
+  };
+  const previos = perfiles.filter((x) => !idsMatrix.has(String(x.id)) && Number(x.id) <= maxIdMatrix);
+  const previoPorMail = new Map<string, PerfilPlat>();
+  const previoPorNombre = new Map<string, PerfilPlat[]>();
+  for (const x of previos) {
+    if (x.email) previoPorMail.set(x.email.toLowerCase(), x);
+    for (const k of clavesNombre(x.nombre)) {
+      const l = previoPorNombre.get(`${x.pais}|${k}`) ?? [];
+      l.push(x);
+      previoPorNombre.set(`${x.pais}|${k}`, l);
+    }
+  }
+
   const procPorMail = new Map<string, ProcesoRow[]>();
   const procPorNombre = new Map<string, ProcesoRow[]>();
   const sumarProc = (m: Map<string, ProcesoRow[]>, k: string, r: ProcesoRow) => {
@@ -410,6 +449,39 @@ export function cruzar(
       if (procs.length) procesoPor = 'nombre';
     }
 
+    // Perfil inactivo de la plataforma: pesa solo si el dashboard no sabe nada
+    // mejor (ni `therapists` ni historial de bajas). Si la postulación es de
+    // antes del alta, es la postulación con la que entró: no cuenta.
+    let perfilPrevio: PerfilPlat | null = null;
+    let perfilPor: Cruce['perfilPor'] = null;
+    for (const q of [p, ...grupo]) {
+      const x = previoPorMail.get(q.email.toLowerCase());
+      if (x) {
+        perfilPrevio = x;
+        perfilPor = 'mail';
+        break;
+      }
+    }
+    if (!perfilPrevio && (p.pais === 'AR' || p.pais === 'UY')) {
+      for (const k of clavesNombre(p.nombre)) {
+        const l = previoPorNombre.get(`${p.pais}|${k}`);
+        if (l?.length) {
+          perfilPrevio = l[0];
+          perfilPor = 'nombre';
+          break;
+        }
+      }
+    }
+    const perfilAlta = perfilPrevio ? altaAprox(perfilPrevio.id) : null;
+    if (perfilPrevio && perfilAlta && dia <= perfilAlta) {
+      perfilPrevio = null;
+      perfilPor = null;
+    }
+    if (perfilPrevio && historial === 'nuevo') {
+      historial = perfilPor === 'mail' ? 'baja' : 'posible';
+      if (perfilPor === 'mail' && !notaBaja) notaBaja = 'Estuvo en la plataforma y ya no está; no hay baja cargada con el motivo.';
+    }
+
     const faltan = minimos(p);
     out.set(p.id, {
       historial,
@@ -423,6 +495,9 @@ export function cruzar(
       bajaHist,
       bajaHistPor,
       entroDespues,
+      perfilPrevio,
+      perfilPor,
+      perfilAlta: perfilPrevio ? perfilAlta : null,
       proceso: procs.length ? procs[procs.length - 1] : null,
       procesoPor,
       procesos: procs,
