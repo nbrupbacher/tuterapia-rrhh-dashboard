@@ -20,7 +20,58 @@ export const maxDuration = 60;
  *   solo si tiene pocos valores distintos (≤ 40) y sin los valores con menos
  *   de 3 filas. Sirve para ver estados (Rechazado, Aprobado…), no para leer
  *   mails ni nombres.
+ * - con `diagnostico: 'registros'`: conteos fijos (solo números) de cómo se
+ *   relacionan los registros de la web con las cuentas y los perfiles, para
+ *   encontrar de dónde sale pendiente / aprobado / rechazado. Sin Chile.
  */
+
+const DIAGNOSTICO_REGISTROS: Record<string, string> = {
+  // ¿El número de registro es el mismo número de cuenta?
+  registro_vs_cuenta: `
+    SELECT r.paisDominio AS pais, COUNT(*) AS registros,
+           SUM(l.id IS NOT NULL) AS mismo_id_en_login,
+           SUM(l.id IS NOT NULL AND l.tipo = 2) AS mismo_id_login_terapeuta,
+           SUM(t.id_login IS NOT NULL) AS mismo_id_en_terapeutas
+      FROM terapeuta_registros r
+      LEFT JOIN login l ON l.id = r.idTRegistro
+      LEFT JOIN terapeutas t ON t.id_login = r.idTRegistro
+     WHERE r.paisDominio IN ('AR', 'UY')
+     GROUP BY r.paisDominio`,
+  // ¿Los registros aprobados terminan como perfil? Por documento y por nombre.
+  registro_a_perfil: `
+    SELECT r.paisDominio AS pais,
+           SUM(EXISTS (SELECT 1 FROM terapeutas t WHERE r.rut <> '' AND t.rut = r.rut)) AS mismo_doc,
+           SUM(EXISTS (SELECT 1 FROM terapeutas t WHERE LOWER(TRIM(t.nombre)) = LOWER(TRIM(r.nombre))
+                                                  AND LOWER(TRIM(t.apellido)) = LOWER(TRIM(r.apellido)))) AS mismo_nombre,
+           SUM(r.rut IS NULL OR r.rut = '') AS sin_doc
+      FROM terapeuta_registros r
+     WHERE r.paisDominio IN ('AR', 'UY')
+     GROUP BY r.paisDominio`,
+  // De los que terminaron como perfil (mismo nombre), cuenta activa o no.
+  perfil_activo: `
+    SELECT r.paisDominio AS pais, l.active, COUNT(DISTINCT r.idTRegistro) AS registros
+      FROM terapeuta_registros r
+      JOIN terapeutas t ON LOWER(TRIM(t.nombre)) = LOWER(TRIM(r.nombre)) AND LOWER(TRIM(t.apellido)) = LOWER(TRIM(r.apellido))
+      JOIN login l ON l.id = t.id_login
+     WHERE r.paisDominio IN ('AR', 'UY')
+     GROUP BY r.paisDominio, l.active`,
+  registros_por_anio: `
+    SELECT YEAR(creacion) AS anio, paisDominio AS pais, COUNT(*) AS registros,
+           SUM(modificacion > creacion + INTERVAL 1 HOUR) AS modificados_despues
+      FROM terapeuta_registros WHERE paisDominio IN ('AR', 'UY')
+     GROUP BY YEAR(creacion), paisDominio ORDER BY anio`,
+  // Cuentas de terapeuta: activa / inactiva y flags del perfil.
+  cuentas_terapeuta: `
+    SELECT l.paisDominio AS pais, l.active, t.seleccionable, t.home, COUNT(*) AS cuentas,
+           SUM(t.id_login IS NULL) AS sin_perfil
+      FROM login l LEFT JOIN terapeutas t ON t.id_login = l.id
+     WHERE l.tipo = 2 AND l.paisDominio IN ('AR', 'UY')
+     GROUP BY l.paisDominio, l.active, t.seleccionable, t.home ORDER BY cuentas DESC`,
+  // Lo que deja el admin en el log de terapeutas: ¿hay una acción de aprobar/rechazar?
+  acciones_log: `
+    SELECT accion, COUNT(*) AS n, MIN(fecha) AS desde, MAX(fecha) AS hasta
+      FROM terapeutas_log GROUP BY accion ORDER BY n DESC`,
+};
 
 type TablaRow = RowDataPacket & { TABLE_NAME: string; TABLE_ROWS: number | null };
 type ColumnaRow = RowDataPacket & { TABLE_NAME: string; COLUMN_NAME: string; COLUMN_TYPE: string; COLUMN_KEY: string };
@@ -31,11 +82,13 @@ export async function POST(request: Request) {
   let jwt = '';
   let tabla: string | null = null;
   let columna: string | null = null;
+  let diagnostico: string | null = null;
   try {
     const body = await request.json();
     jwt = String(body?.jwt ?? '');
     tabla = body?.tabla ? String(body.tabla) : null;
     columna = body?.columna ? String(body.columna) : null;
+    diagnostico = body?.diagnostico ? String(body.diagnostico) : null;
   } catch {
     return NextResponse.json({ error: 'JSON inválido' }, { status: 400 });
   }
@@ -46,6 +99,21 @@ export async function POST(request: Request) {
 
   try {
     const db = process.env.MYSQL_DATABASE;
+    if (diagnostico === 'registros') {
+      const res = await withMysql(async (conn) => {
+        const out: Record<string, unknown> = {};
+        for (const [k, sql] of Object.entries(DIAGNOSTICO_REGISTROS)) {
+          try {
+            const [rows] = await conn.query<RowDataPacket[]>(sql);
+            out[k] = rows;
+          } catch (e) {
+            out[k] = { error: e instanceof Error ? e.message : 'error' };
+          }
+        }
+        return out;
+      });
+      return NextResponse.json(res);
+    }
     if (tabla && columna) {
       if (!IDENT.test(tabla) || !IDENT.test(columna)) return NextResponse.json({ error: 'Nombre inválido' }, { status: 400 });
       const valores = await withMysql(async (conn) => {
