@@ -333,9 +333,10 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
       if (etapa !== 'T' && etapa !== 'sin_proceso' && etapa !== 'en_proceso' && c.proceso?.estado !== etapa) return false;
       if (ubicacion && !normalizarTexto(p.zona).includes(normalizarTexto(ubicacion))) return false;
       if (modalidad) {
-        // Texto libre del form: "Online", "Presencial", "Ambas", "online y presencial"…
+        // El form responde "Online", "Presencial" o "Ambos". En respuestas
+        // viejas esa columna traía las horas semanales: quedan sin modalidad.
         const m = normalizarTexto(p.modalidad);
-        const presencial = m.includes('presencial') || m.includes('ambas');
+        const presencial = m.includes('presencial') || m.startsWith('amb');
         if (modalidad === 'presencial' && !presencial) return false;
         if (modalidad === 'online' && (presencial || !m.includes('online'))) return false;
       }
