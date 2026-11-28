@@ -449,7 +449,7 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
           <input type="checkbox" checked={soloRepiten} onChange={(e) => setSoloRepiten(e.target.checked)} /> Solo repiten
         </label>
         <div className="sw" style={{ maxWidth: 200 }} title="Ubicaciones: lo que respondieron en '¿Dónde atiendes presencial?'">
-          <span aria-hidden="true" style={{ fontSize: 12 }}>📍</span>
+          <span aria-hidden="true" className="sw-ic">📍</span>
           <input className="si" placeholder="Ubicaciones…" aria-label="Filtrar por ubicación" value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} />
         </div>
         <select value={modalidad} onChange={(e) => setModalidad(e.target.value)} aria-label="Modalidad">

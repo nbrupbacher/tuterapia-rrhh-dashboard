@@ -79,6 +79,8 @@ button { font-family: inherit; }
 .ctr { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:8px; }
 .sw { position:relative; flex:1; min-width:150px; }
 .sw svg { position:absolute; left:8px; top:50%; transform:translateY(-50%); opacity:.3; pointer-events:none; }
+/* Ícono de texto (📍 Ubicaciones) en el mismo lugar que la lupa. */
+.sw .sw-ic { position:absolute; left:8px; top:50%; transform:translateY(-50%); font-size:11px; line-height:1; pointer-events:none; }
 .si { width:100%; background:var(--bg2); border:1px solid var(--bd); color:var(--t); padding:5px 8px 5px 27px; border-radius:6px; font-family:var(--f); font-size:12px; outline:none; }
 .si:focus { border-color:var(--ac); }
 .si::placeholder { color:var(--t3); }

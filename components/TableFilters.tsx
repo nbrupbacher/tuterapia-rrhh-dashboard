@@ -86,7 +86,7 @@ export function TableFilters({ filters, setFilters, count }: Props) {
       </select>
 
       <div className="sw" style={{ maxWidth: 220 }} title="Ubicaciones: barrio, ciudad o provincia donde atiende presencial (de la plataforma)">
-        <span aria-hidden="true" style={{ fontSize: 12 }}>📍</span>
+        <span aria-hidden="true" className="sw-ic">📍</span>
         <input
           className="si"
           placeholder="Ubicaciones…"
