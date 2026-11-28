@@ -20,9 +20,9 @@ const KPI_ACCIONES: {
   color: string;       // color del número
   borderColor: string; // color del borde
 }[] = [
-  { id: 'evaluar_continuidad', label: 'Evaluar continuidad', icon: '🚨', color: '#ff7676', borderColor: 'rgba(240,82,82,.35)' },
-  { id: 'whatsapp',            label: 'WhatsApp',             icon: '📱', color: '#ffa872', borderColor: 'rgba(255,140,80,.3)' },
-  { id: 'meet',                label: 'Meet',                 icon: '📞', color: '#38bdf8', borderColor: 'rgba(56,189,248,.3)' },
+  { id: 'evaluar_continuidad', label: 'Evaluar continuidad', icon: '🚨', color: 'var(--tr)', borderColor: 'rgba(240,82,82,.35)' },
+  { id: 'whatsapp',            label: 'WhatsApp',             icon: '📱', color: 'var(--to)', borderColor: 'rgba(255,140,80,.3)' },
+  { id: 'meet',                label: 'Meet',                 icon: '📞', color: 'var(--tc)', borderColor: 'rgba(56,189,248,.3)' },
   { id: 'retencion',           label: 'Retención',            icon: '✉️', color: 'var(--am)', borderColor: 'rgba(245,166,35,.28)' },
   { id: 'fantasmear',          label: 'Fantasmear',           icon: '👻', color: 'var(--ar)', borderColor: 'rgba(167,139,250,.28)' },
   { id: 'destacado',           label: 'Destacado',            icon: '⭐', color: 'var(--v)',  borderColor: 'rgba(52,211,153,.25)' },

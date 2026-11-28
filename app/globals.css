@@ -6,8 +6,27 @@
   --t:#e8eaf0; --t2:#8b92a5; --t3:#4e5668;
   --ac:#4f8ef7; --r:#f05252; --am:#f5a623; --v:#34d399;
   --ar:#a78bfa; --uy:#38bdf8;
+  /* Texto sobre los fondos tenues de las pastillas (rojo, naranja, azul,
+     celeste, violeta) y el gris de hover: cambian con el tema para que se lean. */
+  --tr:#ff7676; --tr2:#f87171; --to:#ffa872; --tb:#6ba3f5; --tc:#38bdf8; --tp:#c084fc;
+  --hov:rgba(255,255,255,.05); --ovl:rgba(0,0,0,.75);
   --f:'DM Sans',system-ui,sans-serif;
   --m:'DM Mono',monospace;
+  color-scheme:dark;
+}
+
+/* Tema claro (botón ☀/☾ arriba a la derecha, components/TemaToggle.tsx). No
+   es blanco puro: gris azulado suave, que cansa menos en jornadas largas. Los
+   colores de estado se oscurecen para que se lean sobre fondo claro. */
+:root[data-tema="claro"] {
+  --bg:#e6eaf0; --bg2:#f3f5f8; --bg3:#e9edf2; --bg4:#dde3eb;
+  --bd:rgba(20,30,55,.10); --bd2:rgba(20,30,55,.19);
+  --t:#1c2332; --t2:#526076; --t3:#7f899c;
+  --ac:#2f6fe0; --r:#d93636; --am:#b8770a; --v:#0e9b6b;
+  --ar:#7653db; --uy:#0a87bd;
+  --tr:#c42f2f; --tr2:#c42f2f; --to:#c2581b; --tb:#2f6fe0; --tc:#0a87bd; --tp:#8b3fd6;
+  --hov:rgba(20,30,55,.05); --ovl:rgba(20,30,55,.45);
+  color-scheme:light;
 }
 
 * { box-sizing: border-box; }
@@ -98,18 +117,18 @@ td { padding:6px 8px; font-size:12px; white-space:nowrap; vertical-align:middle;
 .ts { display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:20px; font-size:10px; font-weight:700; }
 .ts-u { background:rgba(52,211,153,.12); color:var(--v); border:1px solid rgba(52,211,153,.25); }
 .ts-d { background:rgba(240,82,82,.12); color:var(--r); border:1px solid rgba(240,82,82,.25); }
-.ts-e { background:rgba(255,255,255,.05); color:var(--t2); border:1px solid var(--bd); }
+.ts-e { background:var(--hov); color:var(--t2); border:1px solid var(--bd); }
 .ts-a { background:rgba(79,142,247,.08); color:var(--ac); border:1px solid rgba(79,142,247,.2); }
 .ts-s { background:rgba(100,100,100,.1); color:var(--t3); border:1px solid var(--bd); }
 
 .pr { display:inline-flex; align-items:center; padding:1px 6px; border-radius:20px; font-size:10px; font-weight:600; }
 .pr-a { background:rgba(52,211,153,.12); color:var(--v); border:1px solid rgba(52,211,153,.25); }
-.pr-b { background:rgba(192,132,252,.12); color:#c084fc; border:1px solid rgba(192,132,252,.25); }
+.pr-b { background:rgba(192,132,252,.12); color:var(--tp); border:1px solid rgba(192,132,252,.25); }
 .pr-c { background:rgba(56,189,248,.1); color:var(--uy); border:1px solid rgba(56,189,248,.25); }
 .pr-d { background:rgba(245,166,35,.1); color:var(--am); border:1px solid rgba(245,166,35,.25); }
 
 .ac { display:inline-flex; align-items:center; padding:2px 8px; border-radius:5px; font-size:11px; font-weight:500; white-space:nowrap; }
-.ai { background:rgba(120,0,0,.25); color:#f87171; border:1px solid rgba(240,82,82,.4); }
+.ai { background:rgba(120,0,0,.25); color:var(--tr2); border:1px solid rgba(240,82,82,.4); }
 .ar2 { background:rgba(240,82,82,.12); color:var(--r); border:1px solid rgba(240,82,82,.4); }
 .am2 { background:rgba(167,139,250,.1); color:var(--ar); border:1px solid rgba(167,139,250,.25); }
 .ap { background:rgba(52,211,153,.1); color:var(--v); border:1px solid rgba(52,211,153,.25); }
@@ -117,7 +136,7 @@ td { padding:6px 8px; font-size:12px; white-space:nowrap; vertical-align:middle;
 .ac2 { background:rgba(245,166,35,.12); color:var(--am); border:1px solid rgba(245,166,35,.25); }
 .ad { background:rgba(79,142,247,.1); color:var(--ac); border:1px solid rgba(79,142,247,.25); }
 .amo { background:var(--bg3); color:var(--t3); border:1px solid var(--bd); }
-.avid { background:rgba(56,189,248,.12); color:#38bdf8; border:1px solid rgba(56,189,248,.3); }
+.avid { background:rgba(56,189,248,.12); color:var(--tc); border:1px solid rgba(56,189,248,.3); }
 
 .sb { display:flex; align-items:center; gap:4px; }
 .sbar { width:30px; height:3px; background:var(--bg4); border-radius:2px; overflow:hidden; }
@@ -128,7 +147,7 @@ td { padding:6px 8px; font-size:12px; white-space:nowrap; vertical-align:middle;
 .dp { display:inline-flex; align-items:center; padding:0 4px; border-radius:3px; font-size:9px; font-weight:700; font-family:var(--m); }
 .dp-u { background:rgba(52,211,153,.12); color:var(--v); }
 .dp-d { background:rgba(240,82,82,.12); color:var(--r); }
-.dp-e { background:rgba(255,255,255,.05); color:var(--t3); }
+.dp-e { background:var(--hov); color:var(--t3); }
 
 /* Ganancia colores */
 .gp { color:var(--v); font-family:var(--m); font-size:11px; }
@@ -177,7 +196,7 @@ td { padding:6px 8px; font-size:12px; white-space:nowrap; vertical-align:middle;
    ============================================================ */
 
 /* === Modal del terapeuta individual === */
-.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;align-items:center;justify-content:center;padding:16px}
+.ov{display:none;position:fixed;inset:0;background:var(--ovl);z-index:100;align-items:center;justify-content:center;padding:16px}
 .ov.open{display:flex}
 .mo{background:var(--bg2);border:1px solid var(--bd2);border-radius:12px;width:100%;max-width:540px;max-height:88vh;overflow-y:auto}
 .mh{padding:13px 18px 10px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;gap:8px}
@@ -212,17 +231,17 @@ td { padding:6px 8px; font-size:12px; white-space:nowrap; vertical-align:middle;
 .c-acc{width:165px}
 
 /* === Tabs especiales === */
-.tab.tab-critico{color:#ff7676}
-.tab.tab-critico.on{color:#ff7676;border-bottom-color:#ff7676}
+.tab.tab-critico{color:var(--tr)}
+.tab.tab-critico.on{color:var(--tr);border-bottom-color:var(--tr)}
 
 /* === Badges de SITUACIÓN === */
 .sits{display:flex;flex-direction:column;gap:3px}
 .sit{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:20px;font-size:10px;font-weight:600;width:fit-content;max-width:100%}
 .sit-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
-.sit-r{background:rgba(240,82,82,.15);color:#ff7676;border:1px solid rgba(240,82,82,.4)}
-.sit-o{background:rgba(255,140,80,.13);color:#ffa872;border:1px solid rgba(255,140,80,.32)}
+.sit-r{background:rgba(240,82,82,.15);color:var(--tr);border:1px solid rgba(240,82,82,.4)}
+.sit-o{background:rgba(255,140,80,.13);color:var(--to);border:1px solid rgba(255,140,80,.32)}
 .sit-y{background:rgba(245,166,35,.12);color:var(--am);border:1px solid rgba(245,166,35,.28)}
-.sit-b{background:rgba(79,142,247,.1);color:#6ba3f5;border:1px solid rgba(79,142,247,.25)}
+.sit-b{background:rgba(79,142,247,.1);color:var(--tb);border:1px solid rgba(79,142,247,.25)}
 .sit-g{background:rgba(52,211,153,.12);color:var(--v);border:1px solid rgba(52,211,153,.25)}
 
 /* === Badges de ACCIÓN === */
@@ -230,9 +249,9 @@ td { padding:6px 8px; font-size:12px; white-space:nowrap; vertical-align:middle;
 .acc-multi{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
 .acc-pending{opacity:0.45;font-size:10px}
 
-.acc-evaluar{background:rgba(120,0,0,.25);color:#f87171;border:1px solid rgba(240,82,82,.4)}
-.acc-whatsapp{background:rgba(255,140,80,.1);color:#ffa872;border:1px solid rgba(255,140,80,.3)}
-.acc-meet{background:rgba(56,189,248,.12);color:#38bdf8;border:1px solid rgba(56,189,248,.3)}
+.acc-evaluar{background:rgba(120,0,0,.25);color:var(--tr2);border:1px solid rgba(240,82,82,.4)}
+.acc-whatsapp{background:rgba(255,140,80,.1);color:var(--to);border:1px solid rgba(255,140,80,.3)}
+.acc-meet{background:rgba(56,189,248,.12);color:var(--tc);border:1px solid rgba(56,189,248,.3)}
 .acc-retencion{background:rgba(245,166,35,.1);color:var(--am);border:1px solid rgba(245,166,35,.25)}
 .acc-fantasmear{background:rgba(167,139,250,.1);color:var(--ar);border:1px solid rgba(167,139,250,.25)}
 .acc-destacado{background:rgba(52,211,153,.1);color:var(--v);border:1px solid rgba(52,211,153,.25)}
@@ -320,3 +339,8 @@ td { padding:6px 8px; font-size:12px; white-space:nowrap; vertical-align:middle;
   border: 0;
   list-style: none;
 }
+
+/* Botón de tema (components/TemaToggle.tsx). */
+.tema-btn { background:var(--bg3); border:1px solid var(--bd2); color:var(--t2); border-radius:7px; padding:5px 10px; font-size:12px; cursor:pointer; white-space:nowrap; }
+.tema-btn:hover { color:var(--t); border-color:var(--ac); }
+.tema-btn:focus-visible { outline:2px solid var(--ac); outline-offset:2px; }

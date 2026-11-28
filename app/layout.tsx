@@ -8,7 +8,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
+    // suppressHydrationWarning: el script de abajo pone data-tema antes de
+    // que React hidrate, a propósito.
+    <html lang="es" suppressHydrationWarning>
+      <head>
+        {/* Tema elegido (components/TemaToggle.tsx), antes de pintar: sin
+            esto, quien eligió claro ve un instante el oscuro al entrar. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{if(localStorage.getItem('matrix-tema')==='claro')document.documentElement.dataset.tema='claro'}catch(e){}",
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

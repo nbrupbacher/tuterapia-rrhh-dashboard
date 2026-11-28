@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { View, PaisFilter } from '@/lib/types';
 import { UploadModal } from './UploadModal';
+import { TemaToggle } from './TemaToggle';
 
 interface Props {
   view: View;
@@ -70,6 +71,8 @@ export function Header({ view, setView, pais, setPais, mesActual, userEmail, onL
               <button className="logout-btn" onClick={onLogout}>Salir</button>
             </>
           )}
+
+          <TemaToggle />
         </div>
       </header>
       
