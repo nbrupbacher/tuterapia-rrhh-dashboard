@@ -25,7 +25,8 @@ import { Ojito } from '@/components/Ojito';
  * el psicólogo/a, la salida queda en curso.
  *
  * Las multas (tabla `multas`) se avisan por mail. El pago lo informa el
- * psicólogo/a y lo confirma Administración: son dos pasos distintos.
+ * psicólogo/a y lo confirma Administración: son dos pasos distintos. Toda
+ * multa queda atada a una salida: si no la tenía, al registrarla se abre una.
  *
  * Las mismas acciones están en el perfil de cada psicólogo/a (AccionesTalent,
  * al final de este archivo), para no tener que venir a esta solapa.
@@ -938,14 +939,38 @@ function ModalFD({
         nota: notaLimpia,
       };
       if (modal.tipo === 'nuevaM') {
-        onGuardar(() =>
-          sb.from('multas').insert({
+        // Una multa siempre va con una salida (Talent, 2026-12-01): a Rocío Costa
+        // se le puso multa directo y no aparecía en "Salidas en curso". Si no
+        // tiene una salida sin cancelar, se abre una salida nuestra.
+        onGuardar(async () => {
+          let desvId = modal.desvinculacionId ?? null;
+          if (!desvId) {
+            const prev = await sb
+              .from('desvinculaciones')
+              .select('id')
+              .eq('therapist_id', elegido)
+              .is('cancelada_at', null)
+              .order('created_at', { ascending: false })
+              .limit(1);
+            if (prev.error) return prev;
+            desvId = prev.data?.[0]?.id ?? null;
+          }
+          if (!desvId) {
+            const nueva = await sb
+              .from('desvinculaciones')
+              .insert({ therapist_id: elegido, motivo: 'nuestra', nota: 'Abierta al registrar la multa', cargado_por: email ?? 'sin usuario' })
+              .select('id')
+              .single();
+            if (nueva.error) return nueva;
+            desvId = nueva.data.id;
+          }
+          return await sb.from('multas').insert({
             ...fila,
             therapist_id: elegido,
-            desvinculacion_id: modal.desvinculacionId ?? null,
+            desvinculacion_id: desvId,
             cargado_por: email ?? 'sin usuario',
-          }),
-        );
+          });
+        });
       } else if (m) {
         onGuardar(() => sb.from('multas').update(fila).eq('id', m.id));
       }
@@ -1034,6 +1059,11 @@ function ModalFD({
 
             {esM ? (
               <>
+                {modal.tipo === 'nuevaM' && !modal.desvinculacionId && (
+                  <div className="fd-sub" style={{ marginBottom: 8 }}>
+                    Si no tiene una salida abierta, al guardar se abre una salida nuestra y aparece en Salidas en curso.
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <div style={{ width: 90 }}>
                     <label className="fd-lb">Moneda</label>
