@@ -72,7 +72,9 @@ export type DesvRow = {
   created_at: string;
 };
 
-export type MultaRow = { therapist_id: string; saldo: number | null; moneda: string | null; anulada_el: string | null; pago_confirmado_el: string | null };
+// Desde 2026-12-02 se paga la multa completa (los honorarios retenidos no se
+// descuentan): lo pendiente es el monto. "No pagó" sigue contando como deuda.
+export type MultaRow = { therapist_id: string; monto: number | null; moneda: string | null; anulada_el: string | null; pago_confirmado_el: string | null };
 export type FantasmeoRow = { therapist_id: string; desde: string; hasta: string | null; motivo: string };
 
 export type BajaHist = {
@@ -129,7 +131,7 @@ export type Cruce = {
   otrosPorNombre: Ter[];
   motivoBaja: MotivoBaja | null;
   notaBaja: string | null;
-  multaPendiente: { saldo: number; moneda: string } | null;
+  multaPendiente: { monto: number; moneda: string } | null;
   fantasmeos: number;
   // Baja anterior a esta postulación en el historial (form de desvinculación
   // o planilla previa), con cómo coincidió.
@@ -293,11 +295,11 @@ export function cruzar(
     const prev = desvPorTer.get(d.therapist_id);
     if (!prev || d.created_at > prev.created_at) desvPorTer.set(d.therapist_id, d);
   }
-  const multaPorTer = new Map<string, { saldo: number; moneda: string }>();
+  const multaPorTer = new Map<string, { monto: number; moneda: string }>();
   for (const m of multas) {
-    if (m.anulada_el || m.pago_confirmado_el || !(Number(m.saldo) > 0)) continue;
+    if (m.anulada_el || m.pago_confirmado_el || !(Number(m.monto) > 0)) continue;
     const prev = multaPorTer.get(m.therapist_id);
-    multaPorTer.set(m.therapist_id, { saldo: (prev?.saldo ?? 0) + Number(m.saldo), moneda: m.moneda ?? '' });
+    multaPorTer.set(m.therapist_id, { monto: (prev?.monto ?? 0) + Number(m.monto), moneda: m.moneda ?? '' });
   }
   const fantPorTer = new Map<string, number>();
   for (const f of fantasmeos) fantPorTer.set(f.therapist_id, (fantPorTer.get(f.therapist_id) ?? 0) + 1);
