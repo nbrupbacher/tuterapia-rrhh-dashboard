@@ -27,6 +27,10 @@ import { Ojito } from '@/components/Ojito';
  * Las multas (tabla `multas`) se avisan por mail. El pago lo informa el
  * psicólogo/a y lo confirma Administración: son dos pasos distintos. Toda
  * multa queda atada a una salida: si no la tenía, al registrarla se abre una.
+ * Criterio desde 2026-12-02: se paga la multa COMPLETA. Los honorarios
+ * pendientes (`retenido`) quedan retenidos aparte y se liberan contra factura
+ * cuando se acredita el pago; no se descuentan. Por eso no hay saldo ni estado
+ * "cubierta".
  *
  * Las mismas acciones están en el perfil de cada psicólogo/a (AccionesTalent,
  * al final de este archivo), para no tener que venir a esta solapa.
@@ -90,8 +94,8 @@ type Multa = {
   moneda: Moneda;
   /** null = multa registrada, monto todavía sin calcular (Talent, 2026-11-27). */
   monto: number | null;
+  /** Honorarios retenidos hasta que pague; no se descuentan de la multa. */
   retenido: number;
-  saldo: number | null;
   /** null = el mail todavía no se mandó o no se cargó la fecha. */
   notificada_el: string | null;
   vence_el: string | null;
@@ -99,10 +103,13 @@ type Multa = {
   pago_confirmado_el: string | null;
   pago_confirmado_por: string | null;
   anulada_el: string | null;
+  /** Talent marcó que no pagó: sale de Por cobrar, la deuda sigue. */
+  no_pago_el: string | null;
+  no_pago_por: string | null;
   mail_url: string | null;
   nota: string | null;
 };
-type EstadoM = 'vencida' | 'notificada' | 'sin_notificar' | 'pago_informado' | 'pagada' | 'cubierta' | 'anulada';
+type EstadoM = 'vencida' | 'notificada' | 'sin_notificar' | 'pago_informado' | 'no_pago' | 'pagada' | 'anulada';
 
 type Modal =
   | { tipo: 'nuevoF'; therapistId?: string }
@@ -144,8 +151,8 @@ const ESTADO_M: Record<EstadoM, { txt: string; color: string }> = {
   notificada: { txt: 'Notificada', color: 'var(--ac)' },
   sin_notificar: { txt: 'Sin notificar (faltan datos)', color: 'var(--t2)' },
   pago_informado: { txt: 'Pago informado (falta confirmar)', color: 'var(--am)' },
+  no_pago: { txt: 'No pagó', color: 'var(--r)' },
   pagada: { txt: 'Pagada', color: 'var(--v)' },
-  cubierta: { txt: 'Cubierta con lo retenido', color: 'var(--v)' },
   anulada: { txt: 'Anulada', color: 'var(--t3)' },
 };
 const M_ABIERTAS: EstadoM[] = ['vencida', 'notificada', 'sin_notificar', 'pago_informado'];
@@ -160,7 +167,7 @@ const PLANILLA_DESV = 'https://docs.google.com/spreadsheets/d/1c-YTCv__2yIX96SkQ
 function estadoMulta(m: Multa, hoy: string): EstadoM {
   if (m.anulada_el) return 'anulada';
   if (m.pago_confirmado_el) return 'pagada';
-  if (m.saldo != null && Number(m.saldo) <= 0) return 'cubierta';
+  if (m.no_pago_el) return 'no_pago';
   if (m.pago_informado_el) return 'pago_informado';
   if (!m.notificada_el) return 'sin_notificar';
   if (m.vence_el && m.vence_el < hoy) return 'vencida';
@@ -172,7 +179,7 @@ function plata(n: number | null, moneda: Moneda): string {
   return `${moneda} ${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
 }
 
-// El mail de la multa da 10 días hábiles para transferir el saldo.
+// El mail de la multa da 10 días hábiles para transferir la multa.
 function sumarHabiles(dia: string, n: number): string {
   const d = new Date(`${dia}T12:00:00Z`);
   let k = 0;
@@ -453,14 +460,18 @@ export function FantasmeosVivo({
       sb.from('desvinculaciones').update({ desactivado_at: new Date().toISOString(), desactivado_por: email }).eq('id', d.id),
     );
 
-  const pasoMulta = (m: Multa, paso: 'informado' | 'confirmado') => {
+  const pasoMulta = (m: Multa, paso: 'informado' | 'confirmado' | 'no_pago') => {
     if (paso === 'confirmado' && !window.confirm(`¿Administración confirmó la transferencia de ${nombreDe(m.therapist_id)}?`)) return;
-    guardar(() =>
-      sb
-        .from('multas')
-        .update(paso === 'confirmado' ? { pago_confirmado_el: hoy, pago_confirmado_por: email } : { pago_informado_el: hoy })
-        .eq('id', m.id),
-    );
+    if (paso === 'no_pago' && !m.no_pago_el && !window.confirm(`¿Marcar que ${nombreDe(m.therapist_id)} no pagó la multa? Sale de Por cobrar.`)) return;
+    const cambio =
+      paso === 'confirmado'
+        ? { pago_confirmado_el: hoy, pago_confirmado_por: email }
+        : paso === 'informado'
+          ? { pago_informado_el: hoy }
+          : m.no_pago_el
+            ? { no_pago_el: null, no_pago_por: null }
+            : { no_pago_el: hoy, no_pago_por: email };
+    guardar(() => sb.from('multas').update(cambio).eq('id', m.id));
   };
 
   // Los cuadros de arriba filtran y además bajan a su sección: con tres tablas
@@ -752,7 +763,9 @@ export function FantasmeosVivo({
       </div>
       <div className="fd-sub" style={{ marginBottom: 6 }}>
         El pago lo informa el psicólogo/a (por ejemplo, contesta el mail) y lo confirma Administración cuando ve la transferencia.
-        Hasta que Administración lo confirme queda en &ldquo;Pago informado&rdquo;.
+        Hasta que Administración lo confirme queda en &ldquo;Pago informado&rdquo;. Se paga la multa completa: los honorarios
+        retenidos no se descuentan, se liberan contra factura cuando se acredita el pago. &ldquo;No pagó&rdquo; la saca de Por
+        cobrar (queda en Ver todas) y se puede deshacer.
       </div>
       <div className="tw">
         <table>
@@ -762,8 +775,7 @@ export function FantasmeosVivo({
               <th className="c-p">País</th>
               <th title="Día del mail. Si se cargó el link, abre el mail">Notificada</th>
               <th>Multa</th>
-              <th title="Honorarios pendientes que se imputan a la multa">Retenido</th>
-              <th>Saldo</th>
+              <th title="Retenidos hasta que pague la multa; se liberan contra factura. No se descuentan.">Honorarios retenidos</th>
               <th>Vence</th>
               <th>Estado</th>
               <th>Acciones</th>
@@ -772,7 +784,7 @@ export function FantasmeosVivo({
           <tbody>
             {multasVisibles.length === 0 && (
               <tr>
-                <td colSpan={9} className="fd-sub" style={{ padding: 12 }}>
+                <td colSpan={8} className="fd-sub" style={{ padding: 12 }}>
                   {verTodasM ? 'No hay multas con estos filtros.' : 'No hay multas por cobrar con estos filtros.'}
                 </td>
               </tr>
@@ -796,13 +808,15 @@ export function FantasmeosVivo({
                   </td>
                   <td className="tm">{plata(m.monto, m.moneda)}</td>
                   <td className="tm">{Number(m.retenido) > 0 ? plata(m.retenido, m.moneda) : '—'}</td>
-                  <td className="tm">{plata(m.saldo, m.moneda)}</td>
                   <td className="tm">{ddmm(m.vence_el)}</td>
                   <td>
                     <span className="fd-est" style={{ color: ESTADO_M[estado].color }}>{ESTADO_M[estado].txt}</span>
                     {m.pago_informado_el && !m.pago_confirmado_el && <div className="fd-sub">Informó el {ddmm(m.pago_informado_el)}</div>}
                     {m.pago_confirmado_el && (
                       <div className="fd-sub" title={m.pago_confirmado_por ?? undefined}>Confirmado el {ddmm(m.pago_confirmado_el)}</div>
+                    )}
+                    {estado === 'no_pago' && (
+                      <div className="fd-sub" title={m.no_pago_por ?? undefined}>Marcado el {ddmm(m.no_pago_el)}</div>
                     )}
                   </td>
                   <td>
@@ -812,6 +826,11 @@ export function FantasmeosVivo({
                       )}
                       {M_ABIERTAS.includes(estado) && (
                         <button className="btn" disabled={guardando} onClick={() => pasoMulta(m, 'confirmado')}>Pago confirmado</button>
+                      )}
+                      {(M_ABIERTAS.includes(estado) || estado === 'no_pago') && (
+                        <button className="btn" disabled={guardando} onClick={() => pasoMulta(m, 'no_pago')}>
+                          {estado === 'no_pago' ? 'Deshacer No pagó' : 'No pagó'}
+                        </button>
                       )}
                       <button className="btn" onClick={() => setModal({ tipo: 'editM', m })}>Editar</button>
                     </div>
@@ -924,7 +943,6 @@ function ModalFD({
       const retN = retenido.trim() ? Number(retenido) : 0;
       if (montoN != null && !(montoN > 0)) return setErrLocal('El monto de la multa tiene que ser mayor a 0, o dejalo vacío.');
       if (!(retN >= 0)) return setErrLocal('Lo retenido no puede ser negativo.');
-      if (montoN != null && retN > montoN) return setErrLocal('Lo retenido no puede ser más que el monto de la multa.');
       const fila = {
         moneda,
         monto: montoN,
@@ -1082,11 +1100,9 @@ function ModalFD({
                     <input className="fd-in" type="number" min="0" step="any" placeholder="0" value={retenido} onChange={(e) => setRetenido(e.target.value)} />
                   </div>
                 </div>
-                {Number(monto) > 0 && (
-                  <div className="fd-sub" style={{ marginTop: 4 }}>
-                    Saldo a transferir: {plata(Math.max(Number(monto) - (Number(retenido) || 0), 0), moneda)}
-                  </div>
-                )}
+                <div className="fd-sub" style={{ marginTop: 4 }}>
+                  Se paga la multa completa. Los honorarios retenidos no se descuentan: se liberan contra factura al acreditarse el pago.
+                </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <div style={{ flex: 1 }}>
                     <label className="fd-lb">Mail enviado el (opcional)</label>
@@ -1298,7 +1314,7 @@ export function AccionesTalent({ therapist }: { therapist: TherapistView }) {
           const e = estadoMulta(m, hoy);
           return (
             <div key={m.id}>
-              Multa del {ddmm(m.notificada_el)}: {plata(m.monto, m.moneda)} · saldo {plata(m.saldo, m.moneda)} ·{' '}
+              Multa del {ddmm(m.notificada_el)}: {plata(m.monto, m.moneda)} · honorarios retenidos {plata(m.retenido, m.moneda)} ·{' '}
               <span style={{ color: ESTADO_M[e].color, fontWeight: 600 }}>{ESTADO_M[e].txt}</span>
             </div>
           );
