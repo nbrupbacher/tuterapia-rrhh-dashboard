@@ -229,7 +229,7 @@ export function ReclutamientoView({ pais, userEmail }: { pais: PaisFilter; userE
         leerTodo<DecisionRow>('postulacion_decisiones', 'id,postulacion_id,decision,motivo,decidido_por,created_at'),
         leerTodo<Ter>('therapists', 'id,nombre,pais,email,activo,inicio,fecha_baja,motivo_baja'),
         leerTodo<DesvRow>('desvinculaciones', 'therapist_id,motivo,desvinculado_at,cancelada_at,nota,created_at'),
-        leerTodo<MultaRow>('multas', 'therapist_id,saldo,moneda,anulada_el,pago_confirmado_el'),
+        leerTodo<MultaRow>('multas', 'therapist_id,monto,moneda,anulada_el,pago_confirmado_el'),
         leerTodo<FantasmeoRow>('fantasmeos', 'therapist_id,desde,hasta,motivo'),
         leerTodo<BajaHist>('bajas_historicas', 'id,fuente,pais,nombre,email,cuit,fecha,anio,quien,motivo'),
         // Si falla (la planilla todavía no se sincronizó), el resto anda igual.
@@ -727,7 +727,7 @@ function Ficha({
                 {c.notaBaja && <div className="rc-sub" style={{ marginTop: 2 }}>{c.notaBaja}</div>}
                 {c.multaPendiente && (
                   <div style={{ marginTop: 4, color: 'var(--r)' }}>
-                    Multa pendiente: {c.multaPendiente.moneda} {c.multaPendiente.saldo}
+                    Multa pendiente: {c.multaPendiente.moneda} {c.multaPendiente.monto}
                   </div>
                 )}
                 {c.fantasmeos > 0 && (
