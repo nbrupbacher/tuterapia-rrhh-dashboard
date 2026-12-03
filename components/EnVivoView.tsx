@@ -21,6 +21,7 @@ import {
 } from '@/lib/en-vivo-tendencia';
 import { BarrasTendencia, CeldaTendencia, TENDENCIA } from '@/components/TendenciaSesiones';
 import { Ojito } from '@/components/Ojito';
+import { useFantasmeados, estiloNombre, tituloNombre } from '@/lib/fantasmeados';
 
 /**
  * Solapa En vivo → Todos los psicólogos.
@@ -185,6 +186,7 @@ export function EnVivoView({
   const [filtroTend, setFiltroTend] = useState<TipoTendencia | null>(null);
   const [filtroPorque, setFiltroPorque] = useState<Porque | null>(null);
   const [pagina, setPagina] = useState(0);
+  const fantasmeados = useFantasmeados();
 
   const hoy = hoyLocal();
   const [y, m, d] = hoy.split('-').map(Number);
@@ -583,7 +585,7 @@ export function EnVivoView({
                   style={{ cursor: f.matrix ? 'pointer' : 'default' }}
                   title={f.matrix ? undefined : 'No figura entre los terapeutas activos de la Matrix'}
                 >
-                  <td className="c-n tn" style={{ color: f.matrix ? undefined : 'var(--t2)' }}>{f.nombre}<Ojito t={f.matrix} /></td>
+                  <td className="c-n tn" style={{ color: f.matrix ? undefined : 'var(--t2)', ...estiloNombre(fantasmeados[f.id]) }} title={tituloNombre(fantasmeados[f.id])}>{f.nombre}<Ojito t={f.matrix} /></td>
                   <td className="c-p"><span className={`b ${f.pais === 'AR' ? 'bar' : 'buy'}`}>{f.pais}</span></td>
                   <td className="vv-c-bar">
                     {escala === '8sem' ? (

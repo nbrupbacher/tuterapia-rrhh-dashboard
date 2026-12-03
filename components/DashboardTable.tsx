@@ -11,6 +11,7 @@ import {
 import { ACCION_TEMPORAL } from '@/lib/constants-matrix';
 import { MIN_PACIENTES_1RA_SESION } from '@/lib/csvParser';
 import { textoUbicacion, type Ubicacion } from '@/lib/ubicaciones';
+import { useFantasmeados, estiloNombre, tituloNombre } from '@/lib/fantasmeados';
 
 interface DashboardTableProps {
   data: TherapistView[];
@@ -52,6 +53,7 @@ function getSortValue(r: TherapistView, key: SortKey): number | string | null {
 
 export function DashboardTable({ data, view, onRowClick, ubicaciones = {} }: DashboardTableProps) {
   const isPred = view === 'pred';
+  const fantasmeados = useFantasmeados();
   const [sortKey, setSortKey] = useState<SortKey>(isPred ? 'score' : 'sesMes');
   const [sortDir, setSortDir] = useState<1 | -1>(-1);
   const [page, setPage] = useState(1);
@@ -155,7 +157,7 @@ export function DashboardTable({ data, view, onRowClick, ubicaciones = {} }: Das
 
                 return (
                   <tr key={r.id} className={rowClass(r)} onClick={() => onRowClick(r)}>
-                    <td className="c-n tn" title={textoUbicacion(ubicaciones[r.id]) || undefined}>
+                    <td className="c-n tn" style={estiloNombre(fantasmeados[r.id])} title={tituloNombre(fantasmeados[r.id], textoUbicacion(ubicaciones[r.id]))}>
                       {r.nombre}
                       {ubicaciones[r.id] && <div className="ubic">{textoUbicacion(ubicaciones[r.id])}</div>}
                     </td>
@@ -215,7 +217,7 @@ export function DashboardTable({ data, view, onRowClick, ubicaciones = {} }: Das
 
               return (
                 <tr key={r.id} className={rowClass(r)} onClick={() => onRowClick(r)}>
-                  <td className="c-n tn" style={{ position: 'relative' }} title={textoUbicacion(ubicaciones[r.id]) || undefined}>
+                  <td className="c-n tn" style={{ position: 'relative', ...estiloNombre(fantasmeados[r.id]) }} title={tituloNombre(fantasmeados[r.id], textoUbicacion(ubicaciones[r.id]))}>
                     {r.nombre}
                     {ubicaciones[r.id] && <div className="ubic">{textoUbicacion(ubicaciones[r.id])}</div>}
                     {(r.intervencion || r.hasNotas) && (
