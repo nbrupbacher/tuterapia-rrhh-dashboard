@@ -12,7 +12,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * escribir datos de pacientes y psicólogos.
  */
 
-const DOMINIO = '@tuterapia.com.uy';
+// .com.ar se sumó por el script de mails de Reclutamiento, que corre en la
+// casilla talent@tuterapia.com.ar. Igual hace falta que el script esté
+// habilitado en `cx_planilla_clientes`: el dominio solo no alcanza.
+const DOMINIOS = ['@tuterapia.com.uy', '@tuterapia.com.ar'];
 
 export function errorJson(mensaje: string, status: number) {
   return NextResponse.json({ error: mensaje }, { status });
@@ -34,8 +37,8 @@ export async function autenticarScript(request: Request, sb: SupabaseClient): Pr
   const info = (await r.json()) as { email?: string; email_verified?: string | boolean; azp?: string; aud?: string };
 
   const email = String(info.email ?? '').toLowerCase();
-  if (!email.endsWith(DOMINIO) || String(info.email_verified) !== 'true') {
-    return errorJson(`Solo cuentas ${DOMINIO}`, 403);
+  if (!DOMINIOS.some((d) => email.endsWith(d)) || String(info.email_verified) !== 'true') {
+    return errorJson(`Solo cuentas ${DOMINIOS.join(' o ')}`, 403);
   }
 
   const cliente = String(info.azp ?? info.aud ?? '');
