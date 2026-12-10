@@ -100,9 +100,10 @@ anterior queda guardado, cuenta en Métricas y aparece en el buscador.
 - **Modo prueba:** mientras esté prendido, todo mail sale a la dirección de
   prueba y nunca a la persona, aunque se apriete un botón con alguien real.
   Se apaga solo cuando Caro lo dice.
-- La autenticación de los scripts (`lib/google-script-auth.ts`) hoy acepta
-  solo cuentas @tuterapia.com.uy: hay que sumar @tuterapia.com.ar para el
-  script de Argentina.
+- La autenticación de los scripts (`lib/google-script-auth.ts`) acepta
+  @tuterapia.com.uy y @tuterapia.com.ar, y cada casilla solo ve los mails de
+  su país. El script de cada casilla igual tiene que estar habilitado en
+  `cx_planilla_clientes` (se hace el día que se conecta).
 - Fuera de la Matrix sigue la automatización #0 de Talent (mail de
   Requisitos a quien se registra en la web).
 - Pendiente para después: sacar los Team Leaders de los mails (dejan de
