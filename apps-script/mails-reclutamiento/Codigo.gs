@@ -49,6 +49,11 @@ const DESTINO_PRUEBA = '';
 
 // Durante la prueba en el preview de Vercel puede apuntar a la URL del preview.
 const API = 'https://tuterapia-rrhh-dashboard.vercel.app/api/talent/reclu-mails';
+// Las respuestas de los postulantes van a otro endpoint de la misma Matrix.
+const API_RESPUESTAS = API.replace('/reclu-mails', '/reclu-respuestas');
+// Cada cuánto se miran los hilos buscando respuestas. La cola va cada minuto;
+// esto lee Gmail hilo por hilo y no hace falta tan seguido.
+const MINUTOS_RESPUESTAS = 5;
 
 const NOMBRE_REMITENTE = "Tu Terapia";
 
@@ -192,6 +197,9 @@ function procesarCola() {
     const props = PropertiesService.getScriptProperties();
     const enviados = JSON.parse(props.getProperty(PROP_ENVIADOS) || '{}');
 
+    // Antes de la cola y con su propio error: si falla, los mails salen igual.
+    try { revisarRespuestas(props); } catch (err) { Logger.log('Respuestas ' + PAIS + ': ' + err.message); }
+
     const cola = leerCola();
     if (!cola.length) return;
 
@@ -230,6 +238,63 @@ function procesarCola() {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------- Respuestas de los postulantes ---------- */
+
+// La Matrix dice qué hilos mirar (los de quienes siguen en proceso). Cada
+// mensaje de esos hilos que no salió de esta casilla es una respuesta: se
+// avisa con su id, fecha y si trae adjunto, nunca el texto. La Matrix ignora
+// lo ya anotado, así que se puede mandar todo en cada vuelta.
+const PROP_RESP = 'respuestasUltimaVuelta';
+
+function revisarRespuestas(props) {
+  const ultima = Number(props.getProperty(PROP_RESP) || 0);
+  if (Date.now() - ultima < MINUTOS_RESPUESTAS * 60 * 1000) return;
+  props.setProperty(PROP_RESP, String(Date.now()));
+
+  const hilos = pedir(API_RESPUESTAS + '?pais=' + PAIS).hilos || [];
+  if (!hilos.length) return;
+  const yo = Session.getEffectiveUser().getEmail().toLowerCase();
+  const respuestas = [];
+  hilos.forEach(h => {
+    let hilo = null;
+    try { hilo = GmailApp.getThreadById(h.thread_id); } catch (e) { hilo = null; }
+    if (!hilo) return; // borrado o de otra casilla
+    hilo.getMessages().forEach(m => {
+      if (m.isDraft()) return;
+      const de = m.getFrom().toLowerCase();
+      // Lo que mandó la casilla (la cola o Talent contestando a mano) no cuenta.
+      if (de.indexOf(yo) !== -1) return;
+      respuestas.push({
+        proceso_id: h.proceso_id,
+        thread_id: h.thread_id,
+        message_id: m.getId(),
+        recibida_at: m.getDate().toISOString(),
+        // Sin las imágenes de la firma: solo lo que se adjuntó de verdad.
+        con_adjunto: m.getAttachments({ includeInlineImages: false }).length > 0,
+        // "No se pudo entregar": el mail de la persona está mal escrito.
+        rebote: /mailer-daemon|postmaster/.test(de),
+      });
+    });
+  });
+  if (!respuestas.length) return;
+  const r = pedir(API_RESPUESTAS, { pais: PAIS, respuestas: respuestas });
+  if (r.anotadas) Logger.log('Respuestas ' + PAIS + ': ' + r.anotadas + ' nuevas.');
+}
+
+function pedir(url, cuerpo) {
+  const opciones = { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+  if (cuerpo) {
+    opciones.method = 'post';
+    opciones.contentType = 'application/json';
+    opciones.payload = JSON.stringify(cuerpo);
+  }
+  const r = UrlFetchApp.fetch(url, opciones);
+  let json = {};
+  try { json = JSON.parse(r.getContentText()); } catch (e) {}
+  if (r.getResponseCode() >= 300) throw new Error(json.error || ('HTTP ' + r.getResponseCode()));
+  return json;
 }
 
 function leerCola() {
