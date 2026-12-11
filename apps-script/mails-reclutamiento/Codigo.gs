@@ -11,8 +11,9 @@
  * Matrix que salió (con el hilo) o por qué no. Así, si el script se cae, los
  * mails esperan en la cola y no se pierden.
  *
- * Textos y diseño: los del código de Talent (Codigo_AR_final) y la propuesta
- * de Uruguay aprobada. No cambiar la redacción sin pasar por Talent.
+ * Textos: los del código de Talent (Codigo_AR_final) y la propuesta de Uruguay
+ * aprobada. Diseño: el de los mails que Talent manda hoy desde Gmail (propuesta
+ * de Uruguay y T&C de Argentina). No cambiar la redacción sin pasar por Talent.
  *
  * PUESTA EN MARCHA (una vez por casilla):
  *   1. Entrar con la cuenta talent@ del país, crear un proyecto de Apps Script
@@ -57,7 +58,8 @@ const ASUNTO_PROPUESTA = "Propuesta Tu Terapia";
 const ASUNTO_AGENDA_UY = ASUNTO_PROPUESTA;
 const ASUNTO_PROXIMOS = "Próximo paso en el proceso de selección - Tu Terapia";
 const ASUNTO_ULTIMOS = "Últimos pasos para formar parte de Tu Terapia";
-const ASUNTO_CONTRATO = "Contrato - Tu Terapia";
+// Mismo asunto que el mail de T&C que manda Talent hoy (con guion largo "–").
+const ASUNTO_CONTRATO = "Términos y condiciones – Tu Terapia";
 const ASUNTO_COMIENZA = "Comienza la experiencia Tu Terapia";
 const ASUNTO_DEVOLUCION = "Devolución del Proceso Tu Terapia";
 
@@ -74,33 +76,32 @@ const AGENDA = {
 const CONF = {
   AR: {
     paisNombre: 'Argentina',
+    // Va en el pie de todos los mails.
+    dominio: 'tuterapia.com.ar',
     linkSituacional: 'https://docs.google.com/forms/d/e/1FAIpQLSepRQEVlrL5OkDtQVBUQ9J3DKximTFp2q4vWd7X_NI5eQkzkA/viewform',
     linkForm1Perfil: 'https://docs.google.com/forms/d/e/1FAIpQLSeXD_Fh6bgaeHUGkWLNajTwbrw8fQrSXD6aSfTSjdmhleHctA/viewform',
     linkForm2Especialidades: 'https://docs.google.com/forms/d/e/1FAIpQLScdK2ItV6VLN8k9LeHc6J9-v2yh4o5ceunabIZHnmCAz1Q86w/viewform',
     wppPais: 'https://chat.whatsapp.com/CivMY7vea8Q2OBhcdqH1L0',
     wppComunic: 'https://chat.whatsapp.com/Jd9fYAdOvlL3Mn3uWDiaA2',
     asistente: 'https://chatbotpsic.vercel.app/',
-    teamLeader: 'Melisa Aguirre',
-    teamLeaderTel: '+54 9 11 5606-2380',
-    // Aviso del mail de Contrato: la matrícula nacional/provincial es de Argentina.
-    notaMatricula: 'En caso de tener únicamente matrícula nacional o provincial, completá <b>ambos espacios</b> del contrato con la misma matrícula.',
+    // Aviso del mail de T&C: la matrícula nacional/provincial es de Argentina.
+    notaMatricula: 'En caso de tener únicamente matrícula nacional o provincial, completá <b>ambos espacios</b> en el documento con la misma matrícula.',
   },
   UY: {
     paisNombre: 'Uruguay',
+    dominio: 'tuterapia.com.uy',
     // Situacional y Especializaciones son un solo form para los dos países
     // (las respuestas tienen columna País), por eso van los mismos links que AR.
     linkSituacional: 'https://docs.google.com/forms/d/e/1FAIpQLSepRQEVlrL5OkDtQVBUQ9J3DKximTFp2q4vWd7X_NI5eQkzkA/viewform',
-    // Info Plataforma tiene planilla por país: no sabemos si el form 1 también.
-    linkForm1Perfil: 'COMPLETAR',
+    // El form 1 (datos del perfil) es uno por país.
+    linkForm1Perfil: 'https://forms.gle/H2AQSgBeUHaUE6xf6',
     linkForm2Especialidades: 'https://docs.google.com/forms/d/e/1FAIpQLScdK2ItV6VLN8k9LeHc6J9-v2yh4o5ceunabIZHnmCAz1Q86w/viewform',
-    wppPais: 'COMPLETAR',
-    // El de comunicaciones es de los tres países: es el mismo grupo.
+    wppPais: 'https://chat.whatsapp.com/E0XYEKS7Tig6OpbSRzZEI9',
+    // El de comunicaciones es uno solo para Uruguay y Argentina.
     wppComunic: 'https://chat.whatsapp.com/Jd9fYAdOvlL3Mn3uWDiaA2',
     asistente: 'https://chatbotpsic.vercel.app/',
-    teamLeader: 'COMPLETAR',
-    teamLeaderTel: 'COMPLETAR',
-    // Si en Uruguay no aplica, dejar '' y el recuadro no aparece.
-    notaMatricula: 'COMPLETAR',
+    // La nota de matrícula nacional/provincial es solo de Argentina.
+    notaMatricula: '',
   },
 };
 
@@ -401,415 +402,403 @@ function textoPlano(html) {
 
 
 /* ===================== CUERPOS DE LOS MAILS ===================== */
-// Copiados del código de Talent tal cual. Lo único nuevo: el beneficio de
-// consultorios en la propuesta de AR, los dos mails de Uruguay y que lo que
-// cambia por país sale de CONF.
+// Diseño copiado de los mails que Talent manda hoy desde Gmail (propuesta de
+// Uruguay y T&C de Argentina): mismo marco, mismo stepper y mismos estilos.
+// Todos los mails se arman con el marco y los componentes de abajo para que no
+// se desfasen entre sí. Los textos son los del código de Talent; lo que cambia
+// por país sale de CONF.
 
-function stepperHtml(actual) {
+// El mismo PNG que Talent pega inline (blanco sobre transparente, 1200x369),
+// alojado en el dashboard: una imagen cid: no se ve en las respuestas del hilo.
+const LOGO_URL = 'https://tuterapia-rrhh-dashboard.vercel.app/mail/logo-tuterapia.png';
+
+
+/* ---------- Marco ---------- */
+
+// pasoActual: 0 a 4 en el stepper, o null para un mail sin stepper. Con .5
+// (2.5 = Evaluación) el paso actual va a medio completar: Evaluación tiene dos
+// partes (entrevista y situacional) e Ingreso dos (formularios y T&C).
+function marco(pasoActual, contenidoHtml) {
+  const dominio = CONF[PAIS].dominio;
+  return '<table width="560" cellpadding="0" cellspacing="0" border="0" style="color:rgb(0,0,0);font-family:Georgia,serif;font-size:medium;background-color:rgb(254,250,245);max-width:560px;width:560px"><tbody>' +
+    '<tr><td style="background-color:rgb(117,183,129);border-radius:12px 12px 0px 0px;padding:22px 36px"><table width="100%" cellpadding="0" cellspacing="0" border="0"><tbody><tr>' +
+    '<td><img src="' + LOGO_URL + '" alt="tuterapia" width="155" height="48"></td>' +
+    '<td align="right"><span style="font-family:Arial,sans-serif;font-size:11px;color:rgba(255,255,255,0.75);letter-spacing:1px;text-transform:uppercase;white-space:nowrap">Equipo de Talent</span></td>' +
+    '</tr></tbody></table></td></tr>' +
+    (pasoActual === null || pasoActual === undefined ? '' : stepperHtml(pasoActual)) +
+    '<tr><td style="background-color:rgb(255,255,255);padding:36px 36px 28px;border-left:1px solid rgb(237,232,224);border-right:1px solid rgb(237,232,224)">' +
+    contenidoHtml +
+    '</td></tr>' +
+    '<tr><td style="background-color:rgb(38,69,52);border-radius:0px 0px 12px 12px;padding:16px 36px"><p style="margin:0px;font-family:Arial,sans-serif;font-size:11px;color:rgba(255,255,255,0.5);text-align:center">' +
+    '<a href="http://' + dominio + '" target="_blank" style="color:rgba(255,255,255,0.75);text-decoration:none">' + dominio + '</a> · Este mail es parte del proceso de selección de Tu Terapia</p></td></tr>' +
+    '</tbody></table>';
+}
+
+// Pasos hechos: círculo verde con ✓ y conector verde. Paso actual: círculo con
+// borde oscuro y punto, o mitad verde y mitad blanca si ya hizo la primera
+// parte del paso. Pasos que faltan: círculo blanco y conector claro.
+function stepperHtml(paso) {
+  const actual = Math.floor(paso);
+  const mitad = paso !== actual;
   const pasos = ["Aplicación", "Propuesta", "Evaluación", "Ingreso", "Onboarding"];
-  let celdas = "";
+  let circulos = '', etiquetas = '';
   pasos.forEach((p, i) => {
+    if (i > 0) {
+      circulos += '<td valign="middle" style="padding:0px 2px"><div style="height:2px;background:' +
+        (i - 1 < actual ? 'rgb(117,183,129)' : 'rgb(212,232,212)') + ';font-size:0px;line-height:0">\u00a0</div></td>';
+      etiquetas += '<td></td>';
+    }
     let circ, lab;
     if (i < actual) {
-      circ = '<div style="width:26px;height:26px;border-radius:50%;background:#6aa368;color:#fff;font-size:15px;line-height:26px;text-align:center;margin:0 auto 6px;">&#10003;</div>';
-      lab = '#6aa368';
+      circ = '<div style="width:26px;height:26px;background:rgb(117,183,129);border-radius:13px;border:2px solid rgb(117,183,129);margin:0px auto;line-height:26px"><span style="color:rgb(255,255,255);font-size:14px;font-family:Arial,sans-serif;font-weight:bold">&#10003;</span></div>';
+      lab = 'color:rgb(90,121,104);';
+    } else if (i === actual && mitad) {
+      circ = '<table cellpadding="0" cellspacing="0" border="0" align="center" style="border:3px solid rgb(38,69,52);border-radius:13px;border-collapse:separate"><tbody><tr>' +
+        '<td style="width:13px;height:26px;background:rgb(117,183,129);border-radius:10px 0px 0px 10px;font-size:0px;line-height:0">\u00a0</td>' +
+        '<td style="width:13px;height:26px;background:rgb(255,255,255);border-radius:0px 10px 10px 0px;font-size:0px;line-height:0">\u00a0</td>' +
+        '</tr></tbody></table>';
+      lab = 'color:rgb(38,69,52);font-weight:700;';
     } else if (i === actual) {
-      circ = '<div style="width:26px;height:26px;border-radius:50%;background:#2e5d45;border:3px solid #cfe3d4;margin:0 auto 6px;"></div>';
-      lab = '#2e5d45';
+      circ = '<table cellpadding="0" cellspacing="0" border="0" align="center"><tbody><tr><td align="center" valign="middle" style="width:26px;height:26px;background:rgb(117,183,129);border-radius:13px;border:3px solid rgb(38,69,52)"><div style="width:8px;height:8px;background:rgb(38,69,52);border-radius:4px;margin:0px auto"></div></td></tr></tbody></table>';
+      lab = 'color:rgb(38,69,52);font-weight:700;';
     } else {
-      circ = '<div style="width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #c9ddc6;margin:0 auto 6px;"></div>';
-      lab = '#a9b8b1';
+      circ = '<div style="width:26px;height:26px;background:rgb(255,255,255);border-radius:13px;border:2px solid rgb(212,232,212);margin:0px auto;font-size:0px;line-height:0">\u00a0</div>';
+      lab = 'color:rgb(170,170,170);';
     }
-    celdas += '<td style="text-align:center;font-size:11px;font-weight:bold;color:' + lab + ';padding:0 2px;">' + circ + p + '</td>';
+    circulos += '<td width="10%" align="center" valign="middle">' + circ + '</td>';
+    etiquetas += '<td width="10%" align="center" style="padding-top:5px"><span style="font-size:10px;' + lab + 'font-family:Arial,sans-serif">' + p + '</span></td>';
   });
-  return '<div style="background:#eef5ea;padding:16px 6px;"><table width="100%"><tr>' + celdas + '</tr></table></div>';
+  return '<tr><td style="background-color:rgb(240,247,240);border-bottom:1px solid rgb(224,235,224);padding:16px 36px"><table width="100%" cellpadding="0" cellspacing="0" border="0"><tbody>' +
+    '<tr>' + circulos + '</tr><tr>' + etiquetas + '</tr></tbody></table></td></tr>';
+}
+
+
+/* ---------- Componentes ---------- */
+
+function margen(abajo) {
+  return abajo ? 'margin:0px 0px ' + abajo + 'px' : 'margin:0px';
+}
+
+// Párrafo normal (15px). abajo = margen inferior en px; interlineado 1.65 salvo que se pida otro.
+function parrafo(html, abajo, interlineado) {
+  return '<p style="' + margen(abajo) + ';font-family:Arial,sans-serif;font-size:15px;color:rgb(61,61,61);line-height:' + (interlineado || '1.65') + '">' + html + '</p>';
+}
+
+// Párrafo chico (14px), para recuadros y pasos numerados.
+function parrafoChico(html, abajo) {
+  return '<p style="' + margen(abajo) + ';font-family:Arial,sans-serif;font-size:14px;color:rgb(61,61,61);line-height:1.65">' + html + '</p>';
+}
+
+function saludo(html, abajo) {
+  return '<p style="' + margen(abajo) + ';font-family:Arial,sans-serif;font-size:15px;color:rgb(38,69,52);line-height:1.6">' + html + '</p>';
+}
+
+function tituloSeccion(texto) {
+  return '<p style="margin:0px 0px 14px;font-family:Arial,sans-serif;font-size:12px;font-weight:700;color:rgb(117,183,129);letter-spacing:1.2px;text-transform:uppercase">' + texto + '</p>';
+}
+
+function divisor(abajo) {
+  return '<div style="height:1px;background-color:rgb(237,232,224);margin-bottom:' + abajo + 'px"></div>';
+}
+
+function enlace(href, texto) {
+  return '<a style="color:rgb(117,183,129)" href="' + href + '" target="_blank">' + texto + '</a>';
+}
+
+function notaChica(html, abajo) {
+  return '<p style="' + margen(abajo) + ';font-family:Arial,sans-serif;font-size:11px;color:rgb(170,170,170);line-height:1.5">' + html + '</p>';
+}
+
+function notaItalica(html, abajo) {
+  return '<p style="' + margen(abajo) + ';font-family:Arial,sans-serif;font-size:13px;color:rgb(136,136,136);line-height:1.55;font-style:italic">' + html + '</p>';
+}
+
+// Recuadro con borde izquierdo ámbar (avisos).
+function notaAmbar(contenidoHtml, abajo) {
+  return '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:' + abajo + 'px"><tbody><tr><td style="background-color:rgb(254,250,245);border-width:1px 1px 1px 3px;border-style:solid;border-color:rgb(237,232,224) rgb(237,232,224) rgb(237,232,224) rgb(252,208,127);border-radius:6px;padding:14px 16px">' +
+    contenidoHtml + '</td></tr></tbody></table>';
+}
+
+// Recuadro verde claro (beneficios, confirmaciones).
+function cajaVerde(contenidoHtml, abajo) {
+  return '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:rgb(245,249,245);border-radius:6px;margin-bottom:' + abajo + 'px"><tbody><tr><td style="padding:18px 20px">' +
+    contenidoHtml + '</td></tr></tbody></table>';
+}
+
+// Recuadro neutro, con el borde de las notas pero sin el color de aviso.
+function cajaNeutra(contenidoHtml, abajo) {
+  return '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:' + abajo + 'px"><tbody><tr><td style="background-color:rgb(254,250,245);border:1px solid rgb(237,232,224);border-radius:6px;padding:16px 18px">' +
+    contenidoHtml + '</td></tr></tbody></table>';
+}
+
+function cajaBeneficios(items) {
+  return cajaVerde(items.map((it, i) =>
+    '<p style="' + (i === items.length - 1 ? 'margin:0px' : 'margin:0px 0px 10px') + ';font-family:Arial,sans-serif;font-size:14px;color:rgb(38,69,52);line-height:1.7"><strong style="color:rgb(117,183,129)">·</strong> ' + it + '</p>'
+  ).join(''), 14);
+}
+
+// filas: [[modalidad, monto], ...]
+function filasHonorarios(filas) {
+  return '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:8px"><tbody>' +
+    filas.map(f =>
+      '<tr><td style="padding:9px 14px;background-color:rgb(245,249,245);border-left:3px solid rgb(117,183,129);border-radius:4px;font-family:Arial,sans-serif;font-size:14px;color:rgb(38,69,52)">' +
+      f[0] + '  ·  <strong>' + f[1] + '</strong> <span style="color:rgb(136,136,136);font-size:12px">(IVA incl.)</span></td></tr>'
+    ).join('<tr><td style="height:5px"></td></tr>') +
+    '</tbody></table>';
+}
+
+// Tabla de los primeros tres meses. filas: [{ nombre, desc, barra, meses: [[ses, monto] x3] }].
+// La última fila (el escenario más activo) va resaltada, como en el mail de Talent.
+function tablaEscenarios(filas) {
+  const th = 'padding:10px 8px;font-family:Arial,sans-serif;font-size:11px;font-weight:700;color:rgba(255,255,255,0.7);letter-spacing:0.8px;text-transform:uppercase;text-align:center';
+  let html = '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-radius:8px;overflow:hidden;margin-bottom:8px"><tbody>' +
+    '<tr style="background-color:rgb(38,69,52)"><td style="padding:10px 14px;font-family:Arial,sans-serif;font-size:11px;font-weight:700;color:rgba(255,255,255,0.7);letter-spacing:0.8px;text-transform:uppercase;width:166.55px">Escenario</td>' +
+    '<td style="' + th + '">Mes 1</td><td style="' + th + '">Mes 2</td><td style="' + th + '">Mes 3</td></tr>';
+  filas.forEach((f, i) => {
+    const ultima = i === filas.length - 1;
+    const borde = ultima ? '' : ';border-bottom:1px solid rgb(232,239,232)';
+    html += '<tr' + (ultima ? ' style="background-color:rgb(238,246,238)"' : (i % 2 === 0 ? ' style="background-color:rgb(245,249,245)"' : '')) + '>' +
+      '<td style="padding:12px 14px' + borde + '">' +
+      '<div style="font-family:Arial,sans-serif;font-size:13px;' + (ultima ? 'font-weight:700;' : '') + 'color:rgb(38,69,52);margin-bottom:4px">' + f.nombre + '</div>' +
+      '<div style="font-family:Arial,sans-serif;font-size:11px;color:rgb(90,121,104);margin-bottom:7px">' + f.desc + '</div>' +
+      '<div style="height:4px;background:' + (ultima ? 'rgb(197,223,197)' : 'rgb(224,235,224)') + ';border-radius:2px"><div style="width:' + f.barra + ';height:4px;background:' + (ultima ? 'rgb(38,69,52)' : 'rgb(117,183,129)') + ';border-radius:2px"></div></div></td>' +
+      f.meses.map(m =>
+        '<td style="padding:12px 8px;font-family:Arial,sans-serif;font-size:12px;color:' + (ultima ? 'rgb(38,69,52)' : 'rgb(90,121,104)') + ';text-align:center' + borde + '">' +
+        '<strong>' + m[0] + '</strong><br><span style="font-size:11px;color:' + (ultima ? 'rgb(90,121,104)' : 'rgb(136,136,136)') + '">' + m[1] + '</span></td>'
+      ).join('') + '</tr>';
+  });
+  return html + '</tbody></table>';
+}
+
+// Botón verde centrado (llamados a la acción).
+function boton(href, texto, abajo) {
+  return '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:' + abajo + 'px"><tbody><tr><td align="center">' +
+    '<table cellpadding="0" cellspacing="0" border="0" align="center"><tbody><tr><td align="center" style="background-color:rgb(117,183,129);border-radius:8px">' +
+    '<a href="' + href + '" target="_blank" style="display:inline-block;padding:13px 28px;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;color:rgb(255,255,255);text-decoration:none">' + texto + '</a>' +
+    '</td></tr></tbody></table></td></tr></tbody></table>';
+}
+
+// Link en recuadro (formularios).
+function linkEnCaja(href, texto, abajo) {
+  return '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:' + abajo + 'px"><tbody><tr><td style="padding:11px 14px;background-color:rgb(245,249,245);border-left:3px solid rgb(117,183,129);border-radius:4px">' +
+    '<a href="' + href + '" target="_blank" style="font-family:Arial,sans-serif;font-size:14px;font-weight:bold;color:rgb(38,69,52);text-decoration:none">' + texto + '</a></td></tr></tbody></table>';
+}
+
+// Paso numerado dentro del cuerpo (círculo verde con el número + título).
+function pasoNumerado(n, titulo, contenidoHtml, abajo) {
+  return '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:' + abajo + 'px"><tbody><tr>' +
+    '<td valign="top" width="40" style="width:40px"><div style="width:26px;height:26px;background:rgb(117,183,129);border-radius:13px;text-align:center;line-height:26px;font-family:Arial,sans-serif;font-size:14px;font-weight:bold;color:rgb(255,255,255)">' + n + '</div></td>' +
+    '<td valign="top"><p style="margin:0px 0px 8px;font-family:Arial,sans-serif;font-size:16px;font-weight:700;color:rgb(38,69,52);line-height:1.6">' + titulo + '</p>' + contenidoHtml + '</td>' +
+    '</tr></tbody></table>';
+}
+
+function firma(despedida, conMarca) {
+  return '<p style="margin:0px;font-family:Arial,sans-serif;font-size:15px;color:rgb(61,61,61);line-height:1.6">' + (despedida || 'Saludos,') +
+    '<br><font color="#264534"><b>Equipo de Talent</b></font>' +
+    (conMarca === false ? '' : '<br style="color:rgb(0,0,0)"><span style="color:rgb(136,136,136);font-size:13px">Tu Terapia</span>') + '</p>';
+}
+
+
+/* ---------- Mails ---------- */
+
+// Lo común a la propuesta de los dos países. d trae lo que cambia por país;
+// cierre es lo que va entre el último divisor y la firma.
+function propuestaHtml(primerNombre, d, cierre) {
+  const hola = primerNombre ? "Hola <strong>" + primerNombre + "</strong>, ¿cómo estás?" : "Hola, ¿cómo estás?";
+  return marco(1,
+    saludo(hola, 20) +
+    parrafo('Qué bueno que hayas completado el formulario y que cumplas con los requisitos para sumarte al equipo de psicólogos clínicos más grande de Latinoamérica: la comunidad Tu Terapia.', 20) +
+    parrafo('Quería contarte cómo funciona esto en la práctica, para que puedas evaluar si te interesa avanzar.', 28) +
+    divisor(28) +
+    tituloSeccion('Lo que tenés al sumarte') +
+    cajaBeneficios([
+      '<strong>Pacientes que llegan a vos</strong>, sin necesidad de invertir en marketing personal.',
+      '<strong>Supervisiones grupales mensuales</strong> en TCC, Psicoanálisis, Integrativa y Gestalt / Psicología Positiva.',
+      '<strong>Clinical Lab quincenal</strong> para presentar casos e intercambiar con colegas.',
+      '<strong>Espacio mensual de autocuidado</strong> para hablar entre colegas de esas cosas que no se suelen hablar.',
+      '<strong>Descuentos en formación continua</strong> con instituciones por convenio.',
+      '<strong>10% off en la plataforma</strong> para tu proceso terapéutico o supervisión individual.',
+      '<strong>Comunidad de colegas</strong> en grupos por país, con dinámicas mensuales.',
+      d.consultorios,
+    ]) +
+    notaItalica('Y seguimos sumando: continuamente cerramos nuevos convenios y espacios para el equipo.', 28) +
+    divisor(28) +
+    tituloSeccion('¿Cuánto podés ganar?') +
+    parrafo('Los honorarios por sesión son:', 14, '1.6') +
+    filasHonorarios(d.honorarios) +
+    notaChica(d.notaHonorarios, 20) +
+    parrafo('Para darte una idea del arranque, así pueden ser tus primeros tres meses en Tu Terapia. Tené en cuenta que son <b>promedios de los distintos valores según la modalidad de consulta</b> — muchos psicólogos superan estos números:', 16) +
+    tablaEscenarios(d.escenarios) +
+    notaChica('Estimación basada en mix de modalidades. Valores en ' + d.moneda + '.', 20) +
+    parrafo('El primer mes suele ser más lento — es el período de activación del perfil. A partir del segundo, la agenda empieza a moverse de verdad.', 14) +
+    notaAmbar(parrafo('El escenario en el que te ubiques depende de vos, no de la suerte. Los psicólogos que arrancan más rápido tienen algunas cosas en común: cargan 20 horas o más de disponibilidad, ofrecen atención online y presencial, responden rápido a los potenciales pacientes y mantienen su perfil siempre actualizado.', 14), 28) +
+    divisor(24) +
+    cierre +
+    firma());
 }
 
 function cuerpoPropuesta(primerNombre, linkAgenda) {
-  const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
-  return `
-<div style="margin:0;padding:0;background:#f3f4f2;font-family:Arial,Helvetica,sans-serif;color:#2b332e;">
- <div style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <div style="background:#8cbf84;padding:22px 28px;color:#ffffff;">
-   <table width="100%"><tr>
-    <td style="font-size:22px;font-weight:bold;">tuterapia</td>
-    <td align="right" style="font-size:12px;letter-spacing:1px;">EQUIPO DE TALENT</td>
-   </tr></table>
-  </div>
-  ${stepperHtml(1)}
-  <div style="padding:28px;">
-   <p style="font-size:16px;margin:0 0 16px;">${hola}</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 14px;">Qué bueno que hayas completado el formulario y que cumplas con los requisitos para sumarte al staff de la plataforma más grande de psicólogos clínicos de Latinoamérica.</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 22px;">Quería contarte cómo funciona esto en la práctica, para que puedas evaluar si te interesa avanzar.</p>
-
-   <p style="font-size:12px;letter-spacing:1px;color:#6aa368;font-weight:bold;margin:0 0 10px;">LO QUE TENÉS AL SUMARTE</p>
-   <div style="background:#f3f8f0;border-radius:10px;padding:16px 20px;font-size:14px;line-height:1.8;margin:0 0 10px;">
-    · <b>Pacientes que llegan a vos</b>, sin necesidad de invertir en marketing personal.<br>
-    · <b>Supervisiones grupales mensuales</b> en TCC, Psicoanálisis, Integrativa y Gestalt / Psicología Positiva.<br>
-    · <b>Clinical Lab quincenal</b> para presentar casos e intercambiar con colegas.<br>
-    · <b>Espacio mensual de autocuidado</b> para hablar entre colegas de esas cosas que no se suelen hablar.<br>
-    · <b>Descuentos en formación continua</b> con instituciones por convenio.<br>
-    · <b>10% off en la plataforma</b> para tu proceso terapéutico o supervisión individual.<br>
-    · <b>Comunidad de colegas</b> en grupos por país, con dinámicas mensuales.<br>
-    · <b>Descuentos en alquiler de consultorios</b>, para que puedas atender de forma presencial sin los costos habituales.
-   </div>
-   <p style="font-size:13px;font-style:italic;color:#8a9a8f;line-height:1.5;margin:0 0 24px;">Y seguimos sumando: continuamente cerramos nuevos convenios y espacios para el staff.</p>
-
-   <p style="font-size:12px;letter-spacing:1px;color:#6aa368;font-weight:bold;margin:0 0 10px;">¿CUÁNTO PODÉS GANAR?</p>
-   <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">Los honorarios por sesión son:</p>
-   <div style="border:1px solid #e3e9e4;border-left:4px solid #86be7a;border-radius:8px;padding:12px 16px;margin:0 0 8px;font-size:14px;">Online · <b>$19.500 pesos argentinos</b> <span style="color:#8a9a8f;">(IVA incl.)</span></div>
-   <div style="border:1px solid #e3e9e4;border-left:4px solid #86be7a;border-radius:8px;padding:12px 16px;margin:0 0 8px;font-size:14px;">Presencial · <b>$30.000 pesos argentinos</b> <span style="color:#8a9a8f;">(IVA incl.)</span></div>
-   <div style="border:1px solid #e3e9e4;border-left:4px solid #86be7a;border-radius:8px;padding:12px 16px;margin:0 0 6px;font-size:14px;">Desde el exterior · <b>$25.000 pesos argentinos</b> <span style="color:#8a9a8f;">(IVA incl.)</span></div>
-   <p style="font-size:12px;font-style:italic;color:#8a9a8f;margin:0 0 22px;">Los honorarios se actualizan en el tarifario.</p>
-
-   <p style="font-size:14px;line-height:1.6;margin:0 0 14px;">Para darte una idea del arranque, así pueden ser tus primeros tres meses en Tu Terapia. Tené en cuenta que son <b>promedios de los distintos valores según la modalidad de consulta</b> — muchos psicólogos superan estos números:</p>
-
-   <table width="100%" style="border-collapse:collapse;font-size:13px;margin:0 0 6px;">
-    <tr style="background:#223a30;color:#ffffff;">
-     <td style="padding:10px 12px;">ESCENARIO</td>
-     <td style="padding:10px 6px;text-align:center;">MES 1</td>
-     <td style="padding:10px 6px;text-align:center;">MES 2</td>
-     <td style="padding:10px 6px;text-align:center;">MES 3</td>
-    </tr>
-    <tr style="background:#f7faf6;">
-     <td style="padding:12px;border-bottom:1px solid #e6ece7;"><b>&#127793; Tranquilo</b><br><span style="color:#8a9a8f;font-size:11px;">menos de 15 hs semanales disponibles · online</span></td>
-     <td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">1 ses<br><b>$21.250</b></td>
-     <td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">4 ses<br><b>$85.000</b></td>
-     <td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">6 ses<br><b>$127.500</b></td>
-    </tr>
-    <tr>
-     <td style="padding:12px;border-bottom:1px solid #e6ece7;"><b>&#11088; Estándar</b><br><span style="color:#8a9a8f;font-size:11px;">15 a 20 hs semanales disponibles · online y presencial</span></td>
-     <td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">2 ses<br><b>$42.500</b></td>
-     <td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">7 ses<br><b>$148.750</b></td>
-     <td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">12 ses<br><b>$255.000</b></td>
-    </tr>
-    <tr style="background:#f7faf6;">
-     <td style="padding:12px;"><b>&#127807; Activo</b><br><span style="color:#8a9a8f;font-size:11px;">20 hs o más disponibles · online y presencial</span></td>
-     <td style="padding:12px 6px;text-align:center;">4 ses<br><b>$85.000</b></td>
-     <td style="padding:12px 6px;text-align:center;">14 ses<br><b>$297.500</b></td>
-     <td style="padding:12px 6px;text-align:center;">20 ses<br><b>$425.000</b></td>
-    </tr>
-   </table>
-   <p style="font-size:12px;font-style:italic;color:#8a9a8f;margin:0 0 20px;">Estimación basada en mix de modalidades. Valores en pesos argentinos.</p>
-
-   <p style="font-size:14px;line-height:1.6;margin:0 0 20px;">El primer mes suele ser más lento — es el período de activación del perfil. A partir del segundo, la agenda empieza a moverse de verdad.</p>
-
-   <div style="background:#fbf6e9;border-left:4px solid #e6c56a;border-radius:8px;padding:16px 18px;font-size:14px;line-height:1.6;margin:0 0 24px;">
-    El escenario en el que te ubiques depende de vos, no de la suerte. Los psicólogos que arrancan más rápido tienen algunas cosas en común: cargan 20 horas o más de disponibilidad, ofrecen atención online y presencial, responden rápido a los potenciales pacientes y mantienen su perfil siempre actualizado.
-   </div>
-
-   <p style="font-size:15px;line-height:1.6;margin:0 0 18px;">Si la propuesta te interesa y querés continuar con el proceso de selección, podés agendar tu entrevista directamente acá: <a href="${linkAgenda}" style="color:#4f8e7f;font-weight:bold;">agendar entrevista</a>. Si por algún motivo necesitás reprogramarla, te pedimos que la canceles desde el calendario y nos escribas para contarnos el motivo, con un mínimo de 24 horas de anticipación.</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 24px;">En la confirmación de la reserva hay información importante para que leas antes de la entrevista.</p>
-
-   <p style="font-size:15px;margin:0 0 2px;">Saludos,</p>
-   <p style="font-size:15px;margin:0;"><b style="color:#2e5d45;">Equipo de Talent</b><br><span style="color:#8a9a8f;">Tu Terapia</span></p>
-  </div>
-  <div style="background:#223a30;color:#cdd8cf;text-align:center;font-size:12px;padding:14px;">Este mail es parte del proceso de selección de Tu Terapia</div>
- </div>
-</div>`;
-}
-
-function cuerpoProximos(primerNombre) {
-  const hola = primerNombre ? "¡Hola, " + primerNombre + "! &#127881;" : "¡Hola! &#127881;";
-  const c = CONF[PAIS];
-  return `
-<div style="margin:0;padding:0;background:#f3f4f2;font-family:Arial,Helvetica,sans-serif;color:#2b332e;">
- <div style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <div style="background:#8cbf84;padding:22px 28px;color:#ffffff;">
-   <table width="100%"><tr>
-    <td style="font-size:22px;font-weight:bold;">tuterapia</td>
-    <td align="right" style="font-size:12px;letter-spacing:1px;">EQUIPO DE TALENT</td>
-   </tr></table>
-  </div>
-  ${stepperHtml(2)}
-  <div style="padding:28px;">
-   <p style="font-size:16px;margin:0 0 16px;">${hola}</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 22px;">Muy buenas noticias — avanzás a la siguiente etapa del proceso de selección de Tu Terapia.</p>
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 22px;">
-   <p style="font-size:12px;letter-spacing:1px;color:#6aa368;font-weight:bold;margin:0 0 10px;">FORMULARIO SITUACIONAL</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 18px;">El próximo paso es completar un breve formulario de preguntas situacionales. Nos ayuda a conocerte mejor y entender tu forma de trabajar y pensar clínicamente.</p>
-   <div style="background:#fbf6e9;border-left:4px solid #e6c56a;border-radius:8px;padding:14px 18px;font-size:14px;line-height:1.6;margin:0 0 24px;">Es importante que lo completes dentro del <b>próximo día hábil</b> para no perder el lugar en el proceso.</div>
-   <div style="text-align:center;margin:0 0 24px;">
-    <a href="${c.linkSituacional}" style="display:inline-block;background:#86be7a;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 30px;border-radius:8px;">Completar formulario situacional</a>
-   </div>
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 18px;">
-   <p style="font-size:15px;line-height:1.6;margin:0 0 18px;">Cualquier duda respondé este mail.</p>
-   <p style="font-size:15px;margin:0 0 2px;">Saludos,</p>
-   <p style="font-size:15px;margin:0;"><b style="color:#2e5d45;">Equipo de Talent</b><br><span style="color:#8a9a8f;">Tu Terapia</span></p>
-  </div>
-  <div style="background:#223a30;color:#cdd8cf;text-align:center;font-size:12px;padding:14px;">Este mail es parte del proceso de selección de Tu Terapia</div>
- </div>
-</div>`;
-}
-
-function cuerpoUltimos(primerNombre) {
-  const hola = primerNombre ? "¡Hola, " + primerNombre + "! &#127881;" : "¡Hola! &#127881;";
-  const c = CONF[PAIS];
-  return `
-<div style="margin:0;padding:0;background:#f3f4f2;font-family:Arial,Helvetica,sans-serif;color:#2b332e;">
- <div style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <div style="background:#8cbf84;padding:22px 28px;color:#ffffff;">
-   <table width="100%"><tr>
-    <td style="font-size:22px;font-weight:bold;">tuterapia</td>
-    <td align="right" style="font-size:12px;letter-spacing:1px;">EQUIPO DE TALENT</td>
-   </tr></table>
-  </div>
-  ${stepperHtml(3)}
-  <div style="padding:28px;">
-   <p style="font-size:16px;margin:0 0 16px;">${hola}</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 22px;">Nos encantó tu perfil y queremos que avances en el proceso de selección de Tu Terapia. Solo quedan dos pasos para formalizar tu incorporación al equipo.</p>
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 22px;">
-
-   <table width="100%" style="margin:0 0 22px;"><tr>
-    <td valign="top" style="width:34px;"><div style="width:26px;height:26px;border-radius:50%;background:#6aa368;color:#fff;text-align:center;line-height:26px;font-size:14px;font-weight:bold;">1</div></td>
-    <td>
-     <p style="font-size:16px;font-weight:bold;color:#2e5d45;margin:0 0 8px;">Completá estos formularios</p>
-     <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">Te van a tomar aproximadamente 15 minutos. Es importante que los envíes dentro de las próximas <b>24 horas</b>:</p>
-     <a href="${c.linkForm1Perfil}" style="display:block;background:#f3f8f0;border-left:3px solid #86be7a;border-radius:6px;padding:12px 16px;margin:0 0 10px;font-size:14px;font-weight:bold;color:#2e5d45;text-decoration:none;">&#128196; Formulario 1 — Datos para tu perfil</a>
-     <a href="${c.linkForm2Especialidades}" style="display:block;background:#f3f8f0;border-left:3px solid #86be7a;border-radius:6px;padding:12px 16px;font-size:14px;font-weight:bold;color:#2e5d45;text-decoration:none;">&#128196; Formulario 2 — Especialidades y preferencias clínicas</a>
-    </td>
-   </tr></table>
-
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 22px;">
-
-   <table width="100%" style="margin:0 0 20px;"><tr>
-    <td valign="top" style="width:34px;"><div style="width:26px;height:26px;border-radius:50%;background:#6aa368;color:#fff;text-align:center;line-height:26px;font-size:14px;font-weight:bold;">2</div></td>
-    <td>
-     <p style="font-size:16px;font-weight:bold;color:#2e5d45;margin:0 0 8px;">Firmá tu contrato digital</p>
-     <p style="font-size:14px;line-height:1.6;margin:0;">Una vez que recibamos los formularios y estén correctos, te enviamos un contrato digital para formalizar el vínculo — todo es online, no necesitás firmar a mano. El contrato tiene que estar firmado dentro de las <b>48 horas</b> de recibirlo.</p>
-    </td>
-   </tr></table>
-
-   <div style="background:#fbf6e9;border-left:4px solid #e6c56a;border-radius:8px;padding:12px 16px;font-size:13px;line-height:1.6;color:#5a5338;margin:0 0 24px;">&#128161; Te recomendamos revisar la carpeta de <b>Spam</b>, a veces el contrato puede llegar ahí.</div>
-
-   <p style="font-size:15px;line-height:1.6;margin:0 0 18px;">Quedamos atentos, cualquier duda respondé este mail.</p>
-   <p style="font-size:15px;margin:0 0 2px;">Saludos,</p>
-   <p style="font-size:15px;margin:0;"><b style="color:#2e5d45;">Equipo de Talent</b><br><span style="color:#8a9a8f;">Tu Terapia</span></p>
-  </div>
-  <div style="background:#223a30;color:#cdd8cf;text-align:center;font-size:12px;padding:14px;">Este mail es parte del proceso de selección de Tu Terapia</div>
- </div>
-</div>`;
-}
-
-function cuerpoContrato(primerNombre) {
-  const hola = primerNombre ? "¡Hola, " + primerNombre + "! &#127881;" : "¡Hola! &#127881;";
-  const c = CONF[PAIS];
-  // Sin nota para el país, el recuadro no va.
-  const nota = c.notaMatricula
-    ? '<div style="background:#fbf6e9;border-left:4px solid #e6c56a;border-radius:8px;padding:12px 16px;font-size:14px;line-height:1.6;color:#5a5338;margin:0 0 24px;">' + c.notaMatricula + '</div>'
-    : '';
-  return `
-<div style="margin:0;padding:0;background:#f3f4f2;font-family:Arial,Helvetica,sans-serif;color:#2b332e;">
- <div style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <div style="background:#8cbf84;padding:22px 28px;color:#ffffff;">
-   <table width="100%"><tr>
-    <td style="font-size:22px;font-weight:bold;">tuterapia</td>
-    <td align="right" style="font-size:12px;letter-spacing:1px;">EQUIPO DE TALENT</td>
-   </tr></table>
-  </div>
-  ${stepperHtml(3)}
-  <div style="padding:28px;">
-   <p style="font-size:16px;margin:0 0 16px;">${hola}</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 22px;">Recibimos tus formularios correctamente — ya estás muy cerca de formar parte del equipo.</p>
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 22px;">
-   <p style="font-size:12px;letter-spacing:1px;color:#6aa368;font-weight:bold;margin:0 0 10px;">TU CONTRATO ESTÁ EN CAMINO</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 16px;">En el transcurso del día te vamos a enviar el contrato digital para que lo firmes. Recordá que una vez recibido tenés <b>48 horas</b> para firmarlo.</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 20px;">Una vez firmado el contrato, los ingresos se realizan la última semana del mes. Dependiendo de cómo caiga el calendario, te vamos a contactar en esos días para enviarte todo lo que necesités para arrancar.</p>
-   <div style="background:#fbf6e9;border-left:4px solid #e6c56a;border-radius:8px;padding:12px 16px;font-size:14px;line-height:1.6;color:#5a5338;margin:0 0 12px;">&#128161; Te recomendamos revisar la carpeta de <b>Spam</b>, a veces el contrato puede llegar ahí.</div>
-   ${nota}
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 18px;">
-   <p style="font-size:15px;line-height:1.6;margin:0 0 18px;">Cualquier duda respondé este mail.</p>
-   <p style="font-size:15px;margin:0 0 2px;">Saludos,</p>
-   <p style="font-size:15px;margin:0;"><b style="color:#2e5d45;">Equipo de Talent</b><br><span style="color:#8a9a8f;">Tu Terapia</span></p>
-  </div>
-  <div style="background:#223a30;color:#cdd8cf;text-align:center;font-size:12px;padding:14px;">Este mail es parte del proceso de selección de Tu Terapia</div>
- </div>
-</div>`;
-}
-
-function cuerpoComienza(primerNombre) {
-  const hola = primerNombre ? "¡Hola, " + primerNombre + "! &#127881;" : "¡Hola! &#127881;";
-  const c = CONF[PAIS];
-  return `
-<div style="margin:0;padding:0;background:#f3f4f2;font-family:Arial,Helvetica,sans-serif;color:#2b332e;">
- <div style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <div style="background:#8cbf84;padding:22px 28px;color:#ffffff;">
-   <table width="100%"><tr>
-    <td style="font-size:22px;font-weight:bold;">tuterapia</td>
-    <td align="right" style="font-size:12px;letter-spacing:1px;">EQUIPO DE TALENT</td>
-   </tr></table>
-  </div>
-  ${stepperHtml(4)}
-  <div style="padding:28px;">
-   <p style="font-size:16px;margin:0 0 16px;">${hola}</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 10px;">Recibimos el contrato firmado — <b>¡ya sos parte de la comunidad Tu Terapia!</b></p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 22px;">Solo quedan algunos pasos para arrancar tu experiencia completa.</p>
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 22px;">
-
-   <table width="100%" style="margin:0 0 22px;"><tr>
-    <td valign="top" style="width:34px;"><div style="width:26px;height:26px;border-radius:50%;background:#6aa368;color:#fff;text-align:center;line-height:26px;font-size:14px;font-weight:bold;">1</div></td>
-    <td>
-     <p style="font-size:16px;font-weight:bold;color:#2e5d45;margin:0 0 8px;">Sumate a los grupos de WhatsApp</p>
-     <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">Es fundamental que te unas a los dos — cada uno cumple un rol clave en tu integración:</p>
-     <div style="background:#f3f8f0;border-left:3px solid #86be7a;border-radius:6px;padding:12px 16px;margin:0 0 10px;">
-      <p style="font-size:14px;font-weight:bold;margin:0 0 4px;">Grupo de tu país</p>
-      <p style="font-size:13px;color:#4c5a56;margin:0 0 8px;">Comunidad local, derivaciones y novedades importantes.</p>
-      <a href="${c.wppPais}" style="font-size:14px;color:#4f8e7f;font-weight:bold;text-decoration:none;">&rarr; Entrar al grupo</a>
-     </div>
-     <div style="background:#f3f8f0;border-left:3px solid #86be7a;border-radius:6px;padding:12px 16px;">
-      <p style="font-size:14px;font-weight:bold;margin:0 0 4px;">Grupo de comunicaciones</p>
-      <p style="font-size:13px;color:#4c5a56;margin:0 0 8px;">Comunidad de los tres países. Caro, nuestra Head of Clinical, comparte información importante para todos.</p>
-      <a href="${c.wppComunic}" style="font-size:14px;color:#4f8e7f;font-weight:bold;text-decoration:none;">&rarr; Entrar al grupo</a>
-     </div>
-    </td>
-   </tr></table>
-
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 22px;">
-
-   <table width="100%" style="margin:0 0 20px;"><tr>
-    <td valign="top" style="width:34px;"><div style="width:26px;height:26px;border-radius:50%;background:#6aa368;color:#fff;text-align:center;line-height:26px;font-size:14px;font-weight:bold;">2</div></td>
-    <td>
-     <p style="font-size:16px;font-weight:bold;color:#2e5d45;margin:0 0 8px;">Tu primer paso en la plataforma: el Asistente Virtual</p>
-     <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">El Asistente Virtual es tu guía de ingreso. Lo primero que tenés que hacer al unirte es usar el Asistente Virtual para conocer cómo funciona la plataforma, optimizar tu perfil y arrancar con seguridad.</p>
-     <p style="font-size:14px;line-height:1.6;margin:0 0 10px;">Para empezar, entrá al asistente y copiá este mensaje:</p>
-     <div style="background:#eef1f0;border-left:3px solid #8a9a8f;border-radius:6px;padding:12px 16px;font-style:italic;font-size:13px;color:#4c5a56;margin:0 0 16px;">"Hola, soy nuevo/a en Tu Terapia y necesito que me guíes en el uso de mi perfil y todo lo que sea necesario para comenzar. Soy de ${c.paisNombre}."</div>
-     <div style="text-align:center;margin:0 0 16px;">
-      <a href="${c.asistente}" style="display:inline-block;background:#5b8f7f;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 26px;border-radius:8px;">Ir al Asistente Virtual</a>
-     </div>
-     <div style="background:#fbf6e9;border-left:4px solid #e6c56a;border-radius:8px;padding:12px 16px;font-size:13px;line-height:1.6;color:#5a5338;">&#128161; El usuario y contraseña para acceder los encontrás en la <b>descripción de los grupos de WhatsApp</b> — junto con el tarifario de honorarios y el Linktree donde están los protocolos y más recursos.</div>
-    </td>
-   </tr></table>
-
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 18px;">
-   <p style="font-size:14px;font-weight:bold;color:#2e5d45;margin:0 0 4px;">Tu Team Leader</p>
-   <p style="font-size:14px;line-height:1.6;margin:0 0 18px;">Para consultas por privado contás con <b>${c.teamLeader}</b> — podés escribirle al <b>${c.teamLeaderTel}</b>.</p>
-   <p style="font-size:15px;margin:0 0 2px;">¡Te damos la bienvenida al equipo!</p>
-   <p style="font-size:15px;margin:0;"><b style="color:#2e5d45;">Equipo de Talent</b><br><span style="color:#8a9a8f;">Tu Terapia</span></p>
-  </div>
-  <div style="background:#223a30;color:#cdd8cf;text-align:center;font-size:12px;padding:14px;">Este mail es parte del proceso de selección de Tu Terapia</div>
- </div>
-</div>`;
-}
-
-function cuerpoDevolucion(primerNombre) {
-  const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
-  return `
-<div style="margin:0;padding:0;background:#f3f4f2;font-family:Arial,Helvetica,sans-serif;color:#2b332e;">
- <div style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <div style="background:#8cbf84;padding:22px 28px;color:#ffffff;">
-   <table width="100%"><tr>
-    <td style="font-size:22px;font-weight:bold;">tuterapia</td>
-    <td align="right" style="font-size:12px;letter-spacing:1px;">EQUIPO DE TALENT</td>
-   </tr></table>
-  </div>
-  <div style="padding:28px;">
-   <p style="font-size:16px;margin:0 0 16px;">${hola}</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 20px;">Antes que nada, gracias por el tiempo y la dedicación que pusiste en este proceso. Sabemos que completar un formulario, grabarte y venir a una entrevista implica un esfuerzo real, y eso lo valoramos.</p>
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 20px;">
-   <div style="background:#eef1f0;border-radius:10px;padding:18px 20px;font-size:15px;line-height:1.6;margin:0 0 20px;color:#3a4742;">
-    En esta oportunidad, hemos decidido avanzar con otros perfiles. No es una evaluación de tu trayectoria ni de tu valor como profesional — es simplemente el resultado de la búsqueda en este momento.<br><br>
-    Te alentamos a seguir construyendo ese camino.
-   </div>
-   <hr style="border:none;border-top:1px solid #ececec;margin:0 0 20px;">
-   <p style="font-size:15px;line-height:1.6;margin:0 0 18px;">Muchas gracias por tu confianza en Tu Terapia. ¡Mucho éxito!</p>
-   <p style="font-size:15px;margin:0 0 2px;">Saludos,</p>
-   <p style="font-size:15px;margin:0;"><b style="color:#2e5d45;">Equipo de Talent</b></p>
-  </div>
-  <div style="background:#223a30;color:#cdd8cf;text-align:center;font-size:12px;padding:14px;">Este mail es parte del proceso de selección de Tu Terapia</div>
- </div>
-</div>`;
+  return propuestaHtml(primerNombre, {
+    consultorios: '<strong>Descuentos en alquiler de consultorios</strong>, para que puedas atender de forma presencial sin los costos habituales.',
+    honorarios: [
+      ['Online', '$19.500 pesos argentinos'],
+      ['Presencial', '$30.000 pesos argentinos'],
+      ['Desde el exterior', '$25.000 pesos argentinos'],
+    ],
+    notaHonorarios: 'Los honorarios se actualizan en el tarifario.',
+    moneda: 'pesos argentinos',
+    // Barras proporcionales a las sesiones del mes 3 (la más larga = 166.55px, como en el mail de Talent).
+    escenarios: [
+      { nombre: '&#127793; Tranquilo', desc: 'menos de 15 hs semanales disponibles · online', barra: '49.965px',
+        meses: [['1 ses', '$21.250'], ['4 ses', '$85.000'], ['6 ses', '$127.500']] },
+      { nombre: '&#11088; Estándar', desc: '15 a 20 hs semanales disponibles · online y presencial', barra: '99.93px',
+        meses: [['2 ses', '$42.500'], ['7 ses', '$148.750'], ['12 ses', '$255.000']] },
+      { nombre: '&#127807; Activo', desc: '20 hs o más disponibles · online y presencial', barra: '166.55px',
+        meses: [['4 ses', '$85.000'], ['14 ses', '$297.500'], ['20 ses', '$425.000']] },
+    ],
+  },
+    parrafo('Si la propuesta te interesa y querés continuar con el proceso de selección, podés agendar tu entrevista directamente acá: ' + enlace(linkAgenda, 'agendar entrevista') + '. Si por algún motivo necesitás reprogramarla, te pedimos que la canceles desde el calendario y nos escribas para contarnos el motivo, con un mínimo de 24 horas de anticipación.', 10, '1.6') +
+    parrafo('En la confirmación de la reserva hay información importante para que leas antes de la entrevista.', 10, '1.6'));
 }
 
 // Propuesta de Uruguay: sin link de agenda, pide antes el comprobante de DGI.
 function cuerpoPropuestaUY(primerNombre) {
-  const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
-  return `
-<div style="margin:0;padding:0;background:#f3f4f2;font-family:Arial,Helvetica,sans-serif;color:#2b332e;">
- <div style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <div style="background:#8cbf84;padding:22px 28px;color:#ffffff;">
-   <table width="100%"><tr>
-    <td style="font-size:22px;font-weight:bold;">tuterapia</td>
-    <td align="right" style="font-size:12px;letter-spacing:1px;">EQUIPO DE TALENT</td>
-   </tr></table>
-  </div>
-  ${stepperHtml(1)}
-  <div style="padding:28px;">
-   <p style="font-size:16px;margin:0 0 16px;">${hola}</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 14px;">Qué bueno que hayas completado el formulario y que cumplas con los requisitos para sumarte al staff de la plataforma más grande de psicólogos clínicos de Latinoamérica.</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 22px;">Quería contarte cómo funciona esto en la práctica, para que puedas evaluar si te interesa avanzar.</p>
-
-   <p style="font-size:12px;letter-spacing:1px;color:#6aa368;font-weight:bold;margin:0 0 10px;">LO QUE TENÉS AL SUMARTE</p>
-   <div style="background:#f3f8f0;border-radius:10px;padding:16px 20px;font-size:14px;line-height:1.8;margin:0 0 10px;">
-    · <b>Pacientes que llegan a vos</b>, sin necesidad de invertir en marketing personal.<br>
-    · <b>Supervisiones grupales mensuales</b> en TCC, Psicoanálisis, Integrativa y Gestalt / Psicología Positiva.<br>
-    · <b>Clinical Lab quincenal</b> para presentar casos e intercambiar con colegas.<br>
-    · <b>Espacio mensual de autocuidado</b> para hablar entre colegas de esas cosas que no se suelen hablar.<br>
-    · <b>Descuentos en formación continua</b> con instituciones por convenio.<br>
-    · <b>10% off en la plataforma</b> para tu proceso terapéutico o supervisión individual.<br>
-    · <b>Comunidad de colegas</b> en grupos por país, con dinámicas mensuales.<br>
-    · <b>Descuentos en alquiler de consultorios</b> en distintas zonas de Montevideo, para que puedas atender de forma presencial sin los costos habituales.
-   </div>
-   <p style="font-size:13px;font-style:italic;color:#8a9a8f;line-height:1.5;margin:0 0 24px;">Y seguimos sumando: continuamente cerramos nuevos convenios y espacios para el staff.</p>
-
-   <p style="font-size:12px;letter-spacing:1px;color:#6aa368;font-weight:bold;margin:0 0 10px;">¿CUÁNTO PODÉS GANAR?</p>
-   <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">Los honorarios por sesión son:</p>
-   <div style="border:1px solid #e3e9e4;border-left:4px solid #86be7a;border-radius:8px;padding:12px 16px;margin:0 0 8px;font-size:14px;">Online · <b>$900 pesos uruguayos</b> <span style="color:#8a9a8f;">(IVA incl.)</span></div>
-   <div style="border:1px solid #e3e9e4;border-left:4px solid #86be7a;border-radius:8px;padding:12px 16px;margin:0 0 8px;font-size:14px;">Presencial · <b>$1.100 pesos uruguayos</b> <span style="color:#8a9a8f;">(IVA incl.)</span></div>
-   <div style="border:1px solid #e3e9e4;border-left:4px solid #86be7a;border-radius:8px;padding:12px 16px;margin:0 0 6px;font-size:14px;">Desde el exterior · <b>$1.000 pesos uruguayos</b> <span style="color:#8a9a8f;">(IVA incl.)</span></div>
-   <p style="font-size:12px;font-style:italic;color:#8a9a8f;margin:0 0 22px;">Los honorarios se mantienen fijos durante todo el año.</p>
-
-   <p style="font-size:14px;line-height:1.6;margin:0 0 14px;">Para darte una idea del arranque, así pueden ser tus primeros tres meses en Tu Terapia. Tené en cuenta que son <b>promedios de los distintos valores según la modalidad de consulta</b> — muchos psicólogos superan estos números:</p>
-   <table width="100%" style="border-collapse:collapse;font-size:13px;margin:0 0 6px;">
-    <tr style="background:#223a30;color:#ffffff;"><td style="padding:10px 12px;">ESCENARIO</td><td style="padding:10px 6px;text-align:center;">MES 1</td><td style="padding:10px 6px;text-align:center;">MES 2</td><td style="padding:10px 6px;text-align:center;">MES 3</td></tr>
-    <tr style="background:#f7faf6;"><td style="padding:12px;border-bottom:1px solid #e6ece7;"><b>&#127793; Tranquilo</b><br><span style="color:#8a9a8f;font-size:11px;">menos de 15 hs semanales disponibles · online</span></td><td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">1 ses<br><b>$1.000</b></td><td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">3 ses<br><b>$3.000</b></td><td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">5 ses<br><b>$5.000</b></td></tr><tr><td style="padding:12px;border-bottom:1px solid #e6ece7;"><b>&#11088; Estándar</b><br><span style="color:#8a9a8f;font-size:11px;">15 a 20 hs semanales disponibles · online y presencial</span></td><td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">1 ses<br><b>$1.000</b></td><td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">5 ses<br><b>$5.000</b></td><td style="padding:12px 6px;text-align:center;border-bottom:1px solid #e6ece7;">10 ses<br><b>$10.000</b></td></tr><tr style="background:#f7faf6;"><td style="padding:12px;"><b>&#128640; Activo</b><br><span style="color:#8a9a8f;font-size:11px;">20 hs semanales disponibles o más · online y presencial</span></td><td style="padding:12px 6px;text-align:center;">3 ses<br><b>$3.000</b></td><td style="padding:12px 6px;text-align:center;">12 ses<br><b>$12.000</b></td><td style="padding:12px 6px;text-align:center;">18 ses<br><b>$18.000</b></td></tr>
-   </table>
-   <p style="font-size:12px;font-style:italic;color:#8a9a8f;margin:0 0 20px;">Estimación basada en mix de modalidades. Valores en pesos uruguayos.</p>
-   <p style="font-size:14px;line-height:1.6;margin:0 0 20px;">El primer mes suele ser más lento — es el período de activación del perfil. A partir del segundo, la agenda empieza a moverse de verdad.</p>
-   <div style="background:#fbf6e9;border-left:4px solid #e6c56a;border-radius:8px;padding:16px 18px;font-size:14px;line-height:1.6;margin:0 0 24px;">El escenario en el que te ubiques depende de vos, no de la suerte. Los psicólogos que arrancan más rápido tienen algunas cosas en común: cargan 20 horas o más de disponibilidad, ofrecen atención online y presencial, responden rápido a los potenciales pacientes y mantienen su perfil siempre actualizado.</div>
-
-   <div style="margin:0 0 24px;">
-    <p style="font-size:12px;letter-spacing:1px;color:#6aa368;font-weight:bold;margin:0 0 10px;">ANTES DE AGENDAR TU ENTREVISTA</p>
-    <div style="background:#f3f8f0;border-radius:10px;padding:16px 20px;font-size:14px;line-height:1.7;">
-     Para trabajar con Tu Terapia en Uruguay necesitás tener una <b>empresa unipersonal inscripta en DGI</b>, porque los honorarios se facturan.<br><br>
-     Si la propuesta te interesa y querés continuar, <b>respondé este mail adjuntando el comprobante de inscripción de tu unipersonal en DGI</b>. Apenas lo recibamos, te mandamos el link para que agendes tu entrevista.
-    </div>
-    <p style="font-size:13px;color:#8a9a8f;line-height:1.5;margin:8px 0 0;">Si todavía no la tenés abierta y tenés dudas, escribinos y lo vemos.</p>
-   </div>
-
-   <p style="font-size:15px;margin:0 0 2px;">Saludos,</p>
-   <p style="font-size:15px;margin:0;"><b style="color:#2e5d45;">Equipo de Talent</b><br><span style="color:#8a9a8f;">Tu Terapia</span></p>
-  </div>
-  <div style="background:#223a30;color:#cdd8cf;text-align:center;font-size:12px;padding:14px;">Este mail es parte del proceso de selección de Tu Terapia</div>
- </div>
-</div>`;
+  return propuestaHtml(primerNombre, {
+    consultorios: '<strong>Descuentos en alquiler de consultorios</strong> en distintas zonas de Montevideo, para que puedas atender de forma presencial sin los costos habituales.',
+    honorarios: [
+      ['Online', '$900 pesos uruguayos'],
+      ['Presencial', '$1.100 pesos uruguayos'],
+      ['Desde el exterior', '$1.000 pesos uruguayos'],
+    ],
+    notaHonorarios: 'Los honorarios se mantienen fijos durante todo el año.',
+    moneda: 'pesos uruguayos',
+    // Anchos tal cual el mail de Talent de Uruguay.
+    escenarios: [
+      { nombre: '&#127793; Tranquilo', desc: 'menos de 15 hs semanales disponibles · online', barra: '49.9625px',
+        meses: [['1 ses', '$1.000'], ['3 ses', '$3.000'], ['5 ses', '$5.000']] },
+      { nombre: '&#11088; Estándar', desc: '15 a 20 hs semanales disponibles · online y presencial', barra: '99.925px',
+        meses: [['1 ses', '$1.000'], ['5 ses', '$5.000'], ['10 ses', '$10.000']] },
+      { nombre: '&#128640; Activo', desc: '20 hs semanales disponibles o más · online y presencial', barra: '166.55px',
+        meses: [['3 ses', '$3.000'], ['12 ses', '$12.000'], ['18 ses', '$18.000']] },
+    ],
+  },
+    tituloSeccion('Antes de agendar tu entrevista') +
+    notaAmbar(
+      parrafoChico('Para trabajar con Tu Terapia en Uruguay necesitás tener una <b>empresa unipersonal inscripta en DGI</b>, porque los honorarios se facturan.', 10) +
+      parrafoChico('Si la propuesta te interesa y querés continuar, <b>respondé este mail adjuntando el comprobante de inscripción de tu unipersonal en DGI</b>. Apenas lo recibamos, te mandamos el link para que agendes tu entrevista.', 0), 8) +
+    notaChica('Si todavía no la tenés abierta y tenés dudas, escribinos y lo vemos.', 20));
 }
 
 // "Agendá tu meet" (Uruguay): sale cuando llega el comprobante, en el hilo de la propuesta.
 function cuerpoAgendaUY(primerNombre, linkAgenda) {
   const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
-  return `
-<div style="margin:0;padding:0;background:#f3f4f2;font-family:Arial,Helvetica,sans-serif;color:#2b332e;">
- <div style="max-width:600px;margin:0 auto;background:#ffffff;">
-  <div style="background:#8cbf84;padding:22px 28px;color:#ffffff;">
-   <table width="100%"><tr>
-    <td style="font-size:22px;font-weight:bold;">tuterapia</td>
-    <td align="right" style="font-size:12px;letter-spacing:1px;">EQUIPO DE TALENT</td>
-   </tr></table>
-  </div>
-  ${stepperHtml(1)}
-  <div style="padding:28px;">
-   <p style="font-size:16px;margin:0 0 16px;">${hola}</p>
-   <div style="background:#f3f8f0;border-radius:10px;padding:14px 18px;font-size:15px;line-height:1.6;margin:0 0 20px;">&#10003; <b>Recibimos el comprobante de tu unipersonal.</b> ¡Gracias!</div>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 22px;">Ya podés agendar tu entrevista con nosotras. Elegí el día y horario que mejor te quede:</p>
-   <div style="text-align:center;margin:0 0 24px;">
-    <a href="${linkAgenda}" style="display:inline-block;background:#86be7a;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 30px;border-radius:8px;">Agendar entrevista</a>
-   </div>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 18px;">Si por algún motivo necesitás reprogramarla, te pedimos que la canceles desde el calendario y nos escribas para contarnos el motivo, con un mínimo de 24 horas de anticipación.</p>
-   <p style="font-size:15px;line-height:1.6;margin:0 0 24px;">En la confirmación de la reserva hay información importante para que leas antes de la entrevista.</p>
-   <p style="font-size:15px;margin:0 0 2px;">Saludos,</p>
-   <p style="font-size:15px;margin:0;"><b style="color:#2e5d45;">Equipo de Talent</b><br><span style="color:#8a9a8f;">Tu Terapia</span></p>
-  </div>
-  <div style="background:#223a30;color:#cdd8cf;text-align:center;font-size:12px;padding:14px;">Este mail es parte del proceso de selección de Tu Terapia</div>
- </div>
-</div>`;
+  return marco(1,
+    saludo(hola, 20) +
+    cajaVerde('<p style="margin:0px;font-family:Arial,sans-serif;font-size:15px;color:rgb(38,69,52);line-height:1.6"><strong style="color:rgb(117,183,129)">&#10003;</strong> <b>Recibimos el comprobante de tu unipersonal.</b> ¡Gracias!</p>', 20) +
+    parrafo('Ya podés agendar tu entrevista con nosotras. Elegí el día y horario que mejor te quede:', 20) +
+    boton(linkAgenda, 'Agendar entrevista', 24) +
+    parrafo('Si por algún motivo necesitás reprogramarla, te pedimos que la canceles desde el calendario y nos escribas para contarnos el motivo, con un mínimo de 24 horas de anticipación.', 14) +
+    parrafo('En la confirmación de la reserva hay información importante para que leas antes de la entrevista.', 20) +
+    firma());
+}
+
+function cuerpoProximos(primerNombre) {
+  const hola = primerNombre ? "¡Hola, " + primerNombre + "! &#127881;" : "¡Hola! &#127881;";
+  const c = CONF[PAIS];
+  return marco(2.5,
+    saludo(hola, 12) +
+    parrafo('Muy buenas noticias — avanzás a la siguiente etapa del proceso de selección de Tu Terapia.', 20) +
+    divisor(28) +
+    tituloSeccion('FORMULARIO SITUACIONAL') +
+    parrafo('El próximo paso es completar un breve formulario de preguntas situacionales. Nos ayuda a conocerte mejor y entender tu forma de trabajar y pensar clínicamente.', 20) +
+    notaAmbar(parrafoChico('Es importante que lo completes dentro del <b>próximo día hábil</b> para no perder el lugar en el proceso.', 0), 24) +
+    boton(c.linkSituacional, 'Completar formulario situacional', 28) +
+    divisor(24) +
+    parrafo('Cualquier duda respondé este mail.', 10, '1.6') +
+    firma());
+}
+
+function cuerpoUltimos(primerNombre) {
+  const hola = primerNombre ? "¡Hola, " + primerNombre + "! &#127881;" : "¡Hola! &#127881;";
+  const c = CONF[PAIS];
+  return marco(3,
+    saludo(hola, 12) +
+    parrafo('Nos encantó tu perfil y queremos que avances en el proceso de selección de Tu Terapia. Solo quedan dos pasos para formalizar tu incorporación al equipo.', 20) +
+    divisor(28) +
+    pasoNumerado(1, 'Completá estos formularios',
+      parrafoChico('Te van a tomar aproximadamente 15 minutos. Es importante que los envíes dentro de las próximas <b>24 horas</b>:', 12) +
+      linkEnCaja(c.linkForm1Perfil, '&#128196; Formulario 1 — Datos para tu perfil', 8) +
+      linkEnCaja(c.linkForm2Especialidades, '&#128196; Formulario 2 — Especialidades y preferencias clínicas', 0), 28) +
+    divisor(28) +
+    pasoNumerado(2, 'Firmá los Términos &amp; Condiciones',
+      parrafoChico('Una vez que recibamos los formularios y estén correctos, te enviamos los Términos &amp; Condiciones para formalizar el vínculo — todo es online, no necesitás firmar a mano. Tienen que estar firmados dentro de las <b>48 horas</b> de recibirlos.', 0), 24) +
+    notaAmbar(parrafoChico('&#128161; Te recomendamos revisar la carpeta de <b>Spam</b>, a veces pueden llegar ahí desde la página de DocuSign.', 0), 28) +
+    divisor(24) +
+    parrafo('Quedamos atentos, cualquier duda respondé este mail.', 10, '1.6') +
+    firma());
+}
+
+// T&C: tal cual el mail que manda Talent hoy.
+function cuerpoContrato(primerNombre) {
+  const hola = primerNombre ? "¡Hola <strong>" + primerNombre + "</strong>! &#127881;" : "¡Hola! &#127881;";
+  const c = CONF[PAIS];
+  // Sin nota para el país, el recuadro no va. Si dice COMPLETAR, procesarCola
+  // no manda el mail.
+  const nota = c.notaMatricula ? notaAmbar(parrafoChico(c.notaMatricula, 0), 28) : '';
+  return marco(3.5,
+    saludo(hola, 12) +
+    parrafo('Recibimos tus formularios correctamente — ya estás muy cerca de formar parte del equipo.', 20) +
+    divisor(28) +
+    tituloSeccion('ÚLTIMO PASO ANTES DE TU INGRESO') +
+    parrafo('En el transcurso del día te vamos a enviar los términos y condiciones en formato digital para que los firmes. Recordá que, una vez recibidos, tenés 48 horas para firmarlos.', 20) +
+    parrafo('Una vez firmados, los ingresos se realizan la última semana del mes. Según cómo caiga el calendario, te vamos a contactar en esos días para enviarte todo lo que necesitás para arrancar.', 20) +
+    notaAmbar(parrafoChico('&#128161; Te recomendamos revisar la carpeta de <strong>Spam</strong>, a veces pueden llegar ahí desde la página de DocuSign.', 0), nota ? 24 : 28) +
+    nota +
+    divisor(24) +
+    parrafo('Cualquier duda respondé este mail.', 10, '1.6') +
+    firma());
+}
+
+function cuerpoComienza(primerNombre) {
+  const hola = primerNombre ? "¡Hola, " + primerNombre + "! &#127881;" : "¡Hola! &#127881;";
+  const c = CONF[PAIS];
+  const grupo = (titulo, desc, link, abajo) =>
+    '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:' + abajo + 'px"><tbody><tr><td style="padding:12px 14px;background-color:rgb(245,249,245);border-left:3px solid rgb(117,183,129);border-radius:4px">' +
+    '<p style="margin:0px 0px 4px;font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:rgb(38,69,52)">' + titulo + '</p>' +
+    '<p style="margin:0px 0px 8px;font-family:Arial,sans-serif;font-size:13px;color:rgb(90,121,104);line-height:1.5">' + desc + '</p>' +
+    '<a style="font-family:Arial,sans-serif;font-size:14px;font-weight:bold;color:rgb(117,183,129);text-decoration:none" href="' + link + '" target="_blank">&rarr; Entrar al grupo</a>' +
+    '</td></tr></tbody></table>';
+  return marco(4,
+    saludo(hola, 12) +
+    parrafo('Recibimos los T&amp;C firmados — <b>¡ya sos parte de la comunidad Tu Terapia!</b>', 10) +
+    parrafo('Solo quedan algunos pasos para arrancar tu experiencia completa.', 20) +
+    divisor(28) +
+    pasoNumerado(1, 'Sumate a los grupos de WhatsApp',
+      parrafoChico('Es fundamental que te unas a los dos — cada uno cumple un rol clave en tu integración:', 12) +
+      grupo('Grupo de tu país', 'Comunidad local, derivaciones y novedades importantes.', c.wppPais, 8) +
+      grupo('Grupo de comunicaciones', 'Comunidad de &#127482;&#127486; y &#127462;&#127479;. Caro, nuestra Head of Clinical, comparte información importante para todos.', c.wppComunic, 0), 28) +
+    divisor(28) +
+    pasoNumerado(2, 'Tu primer paso en la plataforma: nuestro Asistente Virtual',
+      parrafoChico('Nuestro Asistente Virtual es tu guía de ingreso. Lo primero que tenés que hacer al unirte es usar nuestro asistente para conocer cómo funciona la plataforma, optimizar tu perfil y arrancar con seguridad.', 12) +
+      parrafoChico('Para empezar, entrá a nuestro asistente y apretá el botón <b>Empezar el recorrido</b>: está todo armado para vos.', 16) +
+      boton(c.asistente, 'Ir a nuestro Asistente Virtual', 16) +
+      notaAmbar(parrafoChico('&#128161; El usuario y contraseña para acceder los encontrás en la <b>descripción de los grupos de WhatsApp</b> — junto con el tarifario de honorarios.', 0), 0), 28) +
+    divisor(24) +
+    parrafoChico('Para cualquier consulta, escribile a <b>Orne</b> o a <b>Caro</b>.', 20) +
+    firma('¡Te damos la bienvenida al equipo!'));
+}
+
+// Sin stepper, como en el código de Talent.
+function cuerpoDevolucion(primerNombre) {
+  const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
+  return marco(null,
+    saludo(hola, 20) +
+    parrafo('Antes que nada, gracias por el tiempo y la dedicación que pusiste en este proceso. Sabemos que completar un formulario, grabarte y venir a una entrevista implica un esfuerzo real, y eso lo valoramos.', 20) +
+    divisor(24) +
+    cajaNeutra(
+      parrafo('En esta oportunidad, hemos decidido avanzar con otros perfiles. No es una evaluación de tu trayectoria ni de tu valor como profesional — es simplemente el resultado de la búsqueda en este momento.', 14) +
+      parrafo('Te alentamos a seguir construyendo ese camino.', 0), 24) +
+    divisor(24) +
+    parrafo('Muchas gracias por tu confianza en Tu Terapia. ¡Mucho éxito!', 10, '1.6') +
+    firma('Saludos,', false));
 }
