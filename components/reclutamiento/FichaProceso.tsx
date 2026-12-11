@@ -23,8 +23,10 @@ import {
   type MailRow,
   type Mov,
   type Proc,
+  type RespRow,
 } from './datos';
 import type { Ctx } from './Tablero';
+import { AvisoRespuesta, ListaRespuestas } from './Respuestas';
 
 const VACIA = (id: string): Entrev => ({
   proceso_id: id,
@@ -45,6 +47,7 @@ export function FichaProceso({
   cruce,
   movs,
   mails,
+  resps,
   entrev,
   setEntrev,
   ctx,
@@ -55,6 +58,7 @@ export function FichaProceso({
   cruce: Cruce | undefined;
   movs: Mov[];
   mails: MailRow[];
+  resps: RespRow[];
   entrev: Entrev | null;
   setEntrev: (e: Entrev) => void;
   ctx: Ctx;
@@ -521,6 +525,7 @@ export function FichaProceso({
 
         <div className="sec">
           <h3>Mails</h3>
+          <AvisoRespuesta procesoId={x.id} resps={resps} ctx={ctx} />
           {mails.length === 0 ? (
             <div className="sub">Todavía no se anotó ningún mail.</div>
           ) : (
@@ -539,6 +544,12 @@ export function FichaProceso({
                   </li>
                 ))}
             </ul>
+          )}
+          {resps.length > 0 && (
+            <>
+              <h3 style={{ marginTop: 10 }}>Respuestas</h3>
+              <ListaRespuestas resps={resps} />
+            </>
           )}
         </div>
 

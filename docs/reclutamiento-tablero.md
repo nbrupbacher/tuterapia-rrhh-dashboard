@@ -106,10 +106,32 @@ anterior queda guardado, cuenta en Métricas y aparece en el buscador.
   `cx_planilla_clientes` (se hace el día que se conecta).
 - Fuera de la Matrix sigue la automatización #0 de Talent (mail de
   Requisitos a quien se registra en la web).
-- Pendiente para después: sacar los Team Leaders de los mails (dejan de
-  existir en enero de 2027). En la propuesta de Argentina se suma el
+- Los Team Leaders ya no aparecen (dejan de existir en enero de 2027): las
+  consultas van a Orne o Caro. En la propuesta de Argentina se suma el
   beneficio de descuentos en consultorios (sin nombrar zonas). Las tablas de
-  "primeros tres meses" quedan como están.
+  "primeros tres meses" quedan como están; los honorarios de Uruguay se
+  actualizan en enero.
+- Textos: "equipo", nunca "staff"; "Términos & Condiciones", nunca
+  "contrato"; "nuestro asistente". El círculo de Evaluación e Ingreso queda a
+  la mitad cuando la persona ya hizo la primera de sus dos partes.
+
+## Respuestas
+
+Si la persona contesta un mail ("no puedo en ningún horario", manda el
+comprobante, pregunta algo), la respuesta llega a talent@ como siempre y
+**además** la tarjeta y la ficha muestran "✉️ Respondió" (o "📎 Respondió con
+adjunto", o "⚠️ El mail no se pudo entregar" si rebotó), con un link al hilo
+en Gmail.
+
+- Lo detecta el mismo script de la cola, cada 5 minutos, mirando los hilos
+  de quienes siguen en proceso (y 14 días más después de Comenzó o No
+  avanza). Cuenta todo mensaje del hilo que no salió de la casilla.
+- El aviso queda hasta que alguien aprieta **Visto** o mueve a la persona de
+  etapa. Una respuesta nueva lo vuelve a prender.
+- No se guarda el texto ni el remitente: solo que respondió, cuándo, si traía
+  adjunto y el hilo. Se lee y se contesta en Gmail, en el mismo hilo.
+- No avanza nada solo: un comprobante adjunto igual lo revisa Talent y
+  aprieta "Llegó el comprobante".
 
 ## Lo automático
 
