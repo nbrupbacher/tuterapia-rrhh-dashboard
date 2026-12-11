@@ -114,9 +114,10 @@ function revisarAgenda() {
 
 /* ---------- Formulario situacional ---------- */
 
-// "2": con el link a la respuesta, la primera vuelta vuelve a mandar las de
-// las últimas dos semanas para completar el link de quien ya estaba tildado.
-const PROP_SITUACIONAL = 'situacionalDesde2';
+// El número cambia cuando cambia lo que se manda (ahora la fila, para el
+// link): la primera vuelta vuelve a mandar las últimas dos semanas y completa
+// el link de quien ya estaba tildado.
+const PROP_SITUACIONAL = 'situacionalDesde3';
 
 // Manda las respuestas que entraron desde la vuelta anterior: mail (lo pide
 // el formulario), nombre y hora. La Matrix tilda a quien corresponda.
@@ -125,15 +126,19 @@ function revisarSituacional() {
   const props = PropertiesService.getScriptProperties();
   const desde = new Date(Number(props.getProperty(PROP_SITUACIONAL) || (Date.now() - DIAS_ATRAS_PRIMERA_VEZ * 86400000)));
   const hasta = Date.now();
-  const resps = FormApp.openById(FORM_SITUACIONAL).getResponses(desde);
+  const form = FormApp.openById(FORM_SITUACIONAL);
+  const resps = form.getResponses(desde);
   if (resps.length) {
+    // Fila en la planilla de respuestas: la respuesta n (en orden) va en la fila n+1.
+    const orden = {};
+    form.getResponses().forEach((r, i) => { orden[r.getId()] = i + 2; });
     const lista = resps.map(r => {
       const nombre = r.getItemResponses().find(i => /nombre/i.test(i.getItem().getTitle()));
       return {
         email: r.getRespondentEmail() || '',
         nombre: nombre ? String(nombre.getResponse()) : '',
         enviado_at: r.getTimestamp().toISOString(),
-        resp_id: r.getId(), // para el link "Ver situacional" de la Matrix
+        fila: orden[r.getId()], // para el link "Ver situacional" de la Matrix
       };
     });
     const res = pedir(API_SITUACIONAL, { respuestas: lista });
