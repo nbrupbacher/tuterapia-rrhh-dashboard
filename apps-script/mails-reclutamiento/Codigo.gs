@@ -64,8 +64,45 @@ const CUENTA_FORMULARIOS = 'talent@tuterapia.com.uy';
 const FORMULARIOS = [
   { form: 'info_plataforma', id: '1s4LrMq2swK0AgubC7aoZq33F71SWPmBFMGmZ776LdwI' }, // Info Plataforma | Uruguay
   { form: 'info_plataforma', id: '1WJlyxvAB_7KbiKIifyg8pAsDB_56R-EWtyZoHKDmH90' }, // Info Plataforma | Argentina
-  { form: 'especializaciones', planilla: '1uNF6zqxYbrTgqn3cq9T-8etAzWujMqSO6YPQRyxgBN4' }, // su formulario sale de la planilla
+  // De este se lee la planilla de respuestas: talent@.uy no tiene acceso al
+  // formulario, solo a la planilla. Se leen tres columnas: hora, nombre y mail.
+  { form: 'especializaciones', planilla: '1uNF6zqxYbrTgqn3cq9T-8etAzWujMqSO6YPQRyxgBN4', hoja: 'Respuestas de formulario 1' },
 ];
+
+// [{email, nombre, enviado_at}] de las respuestas posteriores a `desde`.
+function respuestasDesde(f, desde) {
+  if (f.id) {
+    return FormApp.openById(f.id).getResponses(desde).map(r => {
+      let email = r.getRespondentEmail() || '';
+      let nombre = '';
+      r.getItemResponses().forEach(i => {
+        const t = i.getItem().getTitle();
+        if (!email && /e-?mail|correo/i.test(t)) email = String(i.getResponse() || '').trim();
+        else if (!nombre && /nombre/i.test(t)) nombre = String(i.getResponse() || '').trim();
+      });
+      return { email: email, nombre: nombre, enviado_at: r.getTimestamp().toISOString() };
+    });
+  }
+  const hoja = SpreadsheetApp.openById(f.planilla).getSheetByName(f.hoja);
+  const n = hoja.getLastRow() - 1;
+  if (n < 1) return [];
+  const titulos = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0].map(String);
+  const col = re => titulos.findIndex(t => re.test(t)) + 1;
+  const cHora = col(/marca temporal|timestamp/i), cNombre = col(/nombre/i), cMail = col(/correo|e-?mail/i);
+  if (!cHora || !cMail) throw new Error('La planilla "' + f.hoja + '" no tiene las columnas de hora y mail.');
+  const leer = c => (c ? hoja.getRange(2, c, n, 1).getValues().map(x => x[0]) : []);
+  const horas = leer(cHora), nombres = leer(cNombre), mails = leer(cMail);
+  const lista = [];
+  horas.forEach((h, i) => {
+    if (!(h instanceof Date) || h <= desde) return;
+    lista.push({ email: String(mails[i] || '').trim(), nombre: String(nombres[i] || '').trim(), enviado_at: h.toISOString() });
+  });
+  return lista;
+}
+
+function tituloFormulario(f) {
+  return f.id ? FormApp.openById(f.id).getTitle() : SpreadsheetApp.openById(f.planilla).getName();
+}
 
 const NOMBRE_REMITENTE = "Tu Terapia";
 
@@ -309,20 +346,10 @@ function revisarFormularios(props) {
     // La primera vez mira dos semanas para atrás.
     const desde = new Date(Number(props.getProperty(clave) || (Date.now() - 14 * 86400000)));
     const hasta = Date.now();
-    const form = f.id ? FormApp.openById(f.id) : FormApp.openByUrl(SpreadsheetApp.openById(f.planilla).getFormUrl());
-    const lista = form.getResponses(desde).map(r => {
-      let email = r.getRespondentEmail() || '';
-      let nombre = '';
-      r.getItemResponses().forEach(i => {
-        const t = i.getItem().getTitle();
-        if (!email && /e-?mail|correo/i.test(t)) email = String(i.getResponse() || '').trim();
-        else if (!nombre && /nombre/i.test(t)) nombre = String(i.getResponse() || '').trim();
-      });
-      return { email: email, nombre: nombre, enviado_at: r.getTimestamp().toISOString() };
-    });
+    const lista = respuestasDesde(f, desde);
     if (lista.length) {
       const res = pedir(API_FORMULARIOS, { form: f.form, respuestas: lista });
-      if (res.marcadas) Logger.log(form.getTitle() + ': ' + res.marcadas + ' tildadas.');
+      if (res.marcadas) Logger.log(f.form + ': ' + res.marcadas + ' tildadas.');
     }
     // Recién después de que la Matrix las recibió.
     props.setProperty(clave, String(hasta));
@@ -332,8 +359,7 @@ function revisarFormularios(props) {
 // Para probar a mano desde el editor (y aceptar el permiso de formularios).
 function chequearFormularios() {
   FORMULARIOS.forEach(f => {
-    const form = f.id ? FormApp.openById(f.id) : FormApp.openByUrl(SpreadsheetApp.openById(f.planilla).getFormUrl());
-    Logger.log(f.form + ': "' + form.getTitle() + '", ' + form.getResponses().length + ' respuestas.');
+    Logger.log(f.form + ': "' + tituloFormulario(f) + '", ' + respuestasDesde(f, new Date(0)).length + ' respuestas.');
   });
   Logger.log('Matrix OK: ' + JSON.stringify(pedir(API_FORMULARIOS, { form: 'info_plataforma', respuestas: [] })));
 }
