@@ -55,6 +55,18 @@ const API_RESPUESTAS = API.replace('/reclu-mails', '/reclu-respuestas');
 // esto lee Gmail hilo por hilo y no hace falta tan seguido.
 const MINUTOS_RESPUESTAS = 5;
 
+// Formularios de Últimos pasos. Los lee talent@tuterapia.com.uy (los dos Info
+// Plataforma y Especializaciones, que es uno solo para los dos países); en
+// talent@.ar no se revisan. Solo salen mail, nombre y hora de cada respuesta:
+// Info Plataforma tiene datos bancarios y no se leen.
+const API_FORMULARIOS = API.replace('/reclu-mails', '/reclu-formularios');
+const CUENTA_FORMULARIOS = 'talent@tuterapia.com.uy';
+const FORMULARIOS = [
+  { form: 'info_plataforma', id: '1s4LrMq2swK0AgubC7aoZq33F71SWPmBFMGmZ776LdwI' }, // Info Plataforma | Uruguay
+  { form: 'info_plataforma', id: '1WJlyxvAB_7KbiKIifyg8pAsDB_56R-EWtyZoHKDmH90' }, // Info Plataforma | Argentina
+  { form: 'especializaciones', planilla: '1uNF6zqxYbrTgqn3cq9T-8etAzWujMqSO6YPQRyxgBN4' }, // su formulario sale de la planilla
+];
+
 const NOMBRE_REMITENTE = "Tu Terapia";
 
 const ASUNTO_PROPUESTA = "Propuesta Tu Terapia";
@@ -199,6 +211,7 @@ function procesarCola() {
 
     // Antes de la cola y con su propio error: si falla, los mails salen igual.
     try { revisarRespuestas(props); } catch (err) { Logger.log('Respuestas ' + PAIS + ': ' + err.message); }
+    try { revisarFormularios(props); } catch (err) { Logger.log('Formularios: ' + err.message); }
 
     const cola = leerCola();
     if (!cola.length) return;
@@ -281,6 +294,48 @@ function revisarRespuestas(props) {
   if (!respuestas.length) return;
   const r = pedir(API_RESPUESTAS, { pais: PAIS, respuestas: respuestas });
   if (r.anotadas) Logger.log('Respuestas ' + PAIS + ': ' + r.anotadas + ' nuevas.');
+}
+
+/* ---------- Formularios de Últimos pasos ---------- */
+
+function revisarFormularios(props) {
+  if (Session.getEffectiveUser().getEmail().toLowerCase() !== CUENTA_FORMULARIOS) return;
+  const ultima = Number(props.getProperty('formulariosUltimaVuelta') || 0);
+  if (Date.now() - ultima < MINUTOS_RESPUESTAS * 60 * 1000) return;
+  props.setProperty('formulariosUltimaVuelta', String(Date.now()));
+
+  FORMULARIOS.forEach(f => {
+    const clave = 'formDesde_' + (f.id || f.planilla);
+    // La primera vez mira dos semanas para atrás.
+    const desde = new Date(Number(props.getProperty(clave) || (Date.now() - 14 * 86400000)));
+    const hasta = Date.now();
+    const form = f.id ? FormApp.openById(f.id) : FormApp.openByUrl(SpreadsheetApp.openById(f.planilla).getFormUrl());
+    const lista = form.getResponses(desde).map(r => {
+      let email = r.getRespondentEmail() || '';
+      let nombre = '';
+      r.getItemResponses().forEach(i => {
+        const t = i.getItem().getTitle();
+        if (!email && /e-?mail|correo/i.test(t)) email = String(i.getResponse() || '').trim();
+        else if (!nombre && /nombre/i.test(t)) nombre = String(i.getResponse() || '').trim();
+      });
+      return { email: email, nombre: nombre, enviado_at: r.getTimestamp().toISOString() };
+    });
+    if (lista.length) {
+      const res = pedir(API_FORMULARIOS, { form: f.form, respuestas: lista });
+      if (res.marcadas) Logger.log(form.getTitle() + ': ' + res.marcadas + ' tildadas.');
+    }
+    // Recién después de que la Matrix las recibió.
+    props.setProperty(clave, String(hasta));
+  });
+}
+
+// Para probar a mano desde el editor (y aceptar el permiso de formularios).
+function chequearFormularios() {
+  FORMULARIOS.forEach(f => {
+    const form = f.id ? FormApp.openById(f.id) : FormApp.openByUrl(SpreadsheetApp.openById(f.planilla).getFormUrl());
+    Logger.log(f.form + ': "' + form.getTitle() + '", ' + form.getResponses().length + ' respuestas.');
+  });
+  Logger.log('Matrix OK: ' + JSON.stringify(pedir(API_FORMULARIOS, { form: 'info_plataforma', respuestas: [] })));
 }
 
 function pedir(url, cuerpo) {
