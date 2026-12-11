@@ -114,7 +114,9 @@ function revisarAgenda() {
 
 /* ---------- Formulario situacional ---------- */
 
-const PROP_SITUACIONAL = 'situacionalDesde';
+// "2": con el link a la respuesta, la primera vuelta vuelve a mandar las de
+// las últimas dos semanas para completar el link de quien ya estaba tildado.
+const PROP_SITUACIONAL = 'situacionalDesde2';
 
 // Manda las respuestas que entraron desde la vuelta anterior: mail (lo pide
 // el formulario), nombre y hora. La Matrix tilda a quien corresponda.
@@ -131,6 +133,7 @@ function revisarSituacional() {
         email: r.getRespondentEmail() || '',
         nombre: nombre ? String(nombre.getResponse()) : '',
         enviado_at: r.getTimestamp().toISOString(),
+        resp_id: r.getId(), // para el link "Ver situacional" de la Matrix
       };
     });
     const res = pedir(API_SITUACIONAL, { respuestas: lista });
