@@ -49,6 +49,8 @@ export type Proc = {
   entrevista_at: string | null;
   grabacion_url: string | null;
   situacional_at: string | null;
+  // La respuesta de esa persona en el formulario (vista Individual): la pone el script.
+  situacional_url?: string | null;
   info_plataforma_at: string | null;
   especializaciones_at: string | null;
   tyc_enviado_at: string | null;

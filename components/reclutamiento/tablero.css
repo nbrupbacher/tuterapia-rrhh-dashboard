@@ -242,3 +242,6 @@
   .rt .f-body { grid-template-columns: minmax(0,1fr); }
   .rt .atajos { display: none; }
 }
+/* "Ver situacional ↗" en la tarjeta: abre la respuesta en Google Forms. */
+.rt .card .lnk { font-size: 11.5px; color: var(--t2); text-decoration: underline; text-underline-offset: 2px; }
+.rt .card .lnk:hover { color: var(--t1, inherit); }
