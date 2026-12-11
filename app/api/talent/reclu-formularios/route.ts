@@ -24,8 +24,15 @@ const FORMS = {
 } as const;
 type FormK = keyof typeof FORMS;
 
-type Resp = { email?: string; nombre?: string; enviado_at?: string };
-type Proc = { id: string; etapa: string; email: string | null; nombre: string; hecho: string | null };
+type Resp = { email?: string; nombre?: string; enviado_at?: string; resp_id?: string };
+
+// Situacional: link a la respuesta de la persona (vista Individual del
+// formulario, abre con acceso de edición). Solo se arma con un id de Google.
+const FORM_SITUACIONAL = '1OEp0W_vVTXR3vWyrcuVxi4DpOF_-UFq0xIKBBcxM9dw';
+function urlSituacional(id: string | undefined): string | null {
+  return id && /^[\w-]{10,200}$/.test(id) ? `https://docs.google.com/forms/d/${FORM_SITUACIONAL}/edit#response=${id}` : null;
+}
+type Proc = { id: string; etapa: string; email: string | null; nombre: string; hecho: string | null; situacional_url?: string | null };
 
 function admin() {
   // Adentro del handler: CI compila sin la service key.
@@ -78,7 +85,7 @@ export async function POST(request: Request) {
   const respuestas = body.respuestas as Resp[];
   if (!respuestas.length) return NextResponse.json({ marcadas: 0, sin_persona: 0 });
 
-  const { data: procs, error } = await sb.from('reclu_procesos').select(`id,etapa,email,nombre,hecho:${F.col}`).in('etapa', F.etapas as unknown as string[]);
+  const { data: procs, error } = await sb.from('reclu_procesos').select(`id,etapa,email,nombre,hecho:${F.col}${k === 'situacional' ? ',situacional_url' : ''}`).in('etapa', F.etapas as unknown as string[]);
   if (error) return errorJson(`Supabase: ${error.message}`, 500);
 
   let marcadas = 0;
@@ -89,11 +96,20 @@ export async function POST(request: Request) {
       sin_persona++;
       continue;
     }
-    if (p.hecho) continue; // ya estaba: la primera respuesta manda
+    const url = k === 'situacional' ? urlSituacional(r.resp_id) : null;
+    if (p.hecho) {
+      // Ya estaba tildado (a mano o antes del link): se completa solo el link.
+      if (url && !p.situacional_url) {
+        const { error: e1 } = await sb.from('reclu_procesos').update({ situacional_url: url }).eq('id', p.id).is('situacional_url', null);
+        if (e1) return errorJson(`Supabase: ${e1.message}`, 500);
+        p.situacional_url = url;
+      }
+      continue; // la primera respuesta manda
+    }
     const cuando = r.enviado_at && !Number.isNaN(Date.parse(r.enviado_at)) ? new Date(r.enviado_at).toISOString() : new Date().toISOString();
     const { error: e2 } = await sb
       .from('reclu_procesos')
-      .update({ [F.col]: cuando, actualizado_por: F.firma })
+      .update({ [F.col]: cuando, actualizado_por: F.firma, ...(url ? { situacional_url: url } : {}) })
       .eq('id', p.id)
       .is(F.col, null);
     if (e2) return errorJson(`Supabase: ${e2.message}`, 500);
