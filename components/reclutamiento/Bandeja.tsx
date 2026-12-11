@@ -73,7 +73,10 @@ export function Bandeja({
   }
 
   // Al entrar (o cambiar el filtro) se abre la primera pendiente.
+  // Sin postulaciones todavía (cargando) no se toca: si no, se pierde la que
+  // venía en la dirección de la página al recargar.
   useEffect(() => {
+    if (!posts.length) return;
     if (!actual || !posts.some((p) => p.id === actual)) {
       const primera = cola.find((p) => sinDecidir(p.id));
       setActual(primera?.id ?? null);

@@ -57,6 +57,23 @@ async function leerTodo<T>(tabla: string, columnas: string, orden?: string, clav
 }
 
 type Vista = 'revision' | 'tablero' | 'metricas';
+const VISTAS: Vista[] = ['revision', 'tablero', 'metricas'];
+
+// Dónde está parada cada una queda en la dirección de la página
+// (#reclu/<vista>[/p/<postulación>][/f/<proceso>]): al recargar, o al abrir un
+// link que alguien mandó, se vuelve al mismo caso en vez de a la portada.
+type Lugar = { vista: Vista; actual: string | null; ficha: string | null };
+function leerLugar(): Lugar {
+  const partes = (typeof window === 'undefined' ? '' : window.location.hash).replace(/^#/, '').split('/');
+  const lugar: Lugar = { vista: 'revision', actual: null, ficha: null };
+  if (partes[0] !== 'reclu') return lugar;
+  if (VISTAS.includes(partes[1] as Vista)) lugar.vista = partes[1] as Vista;
+  for (let i = 2; i + 1 < partes.length; i += 2) {
+    if (partes[i] === 'p') lugar.actual = decodeURIComponent(partes[i + 1]);
+    if (partes[i] === 'f') lugar.ficha = decodeURIComponent(partes[i + 1]);
+  }
+  return lugar;
+}
 
 /** Lo que los hijos necesitan para escribir y avisar. */
 export type Ctx = {
@@ -99,9 +116,19 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   // La primera lectura ya la hace cargar(): el intervalo recarga desde la segunda.
   const primeraVuelta = useRef(true);
 
-  const [vista, setVista] = useState<Vista>('revision');
-  const [actual, setActual] = useState<string | null>(null);
-  const [ficha, setFicha] = useState<{ id: string; pedirMotivo: boolean } | null>(null);
+  const [lugar0] = useState(leerLugar);
+  const [vista, setVista] = useState<Vista>(lugar0.vista);
+  const [actual, setActual] = useState<string | null>(lugar0.actual);
+  const [ficha, setFicha] = useState<{ id: string; pedirMotivo: boolean } | null>(
+    lugar0.ficha ? { id: lugar0.ficha, pedirMotivo: false } : null,
+  );
+  useEffect(() => {
+    let h = `#reclu/${vista}`;
+    if (vista === 'revision' && actual) h += `/p/${encodeURIComponent(actual)}`;
+    if (ficha) h += `/f/${encodeURIComponent(ficha.id)}`;
+    // replaceState: no llena el historial con cada click.
+    if (window.location.hash !== h) window.history.replaceState(null, '', h);
+  }, [vista, actual, ficha]);
   const [toastTxt, setToastTxt] = useState<{ t: string; mal: boolean } | null>(null);
   const toastT = useRef<ReturnType<typeof setTimeout>>();
 
@@ -127,7 +154,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   }, []);
 
   // Las respuestas llegan solas mientras el tablero está abierto (el script
-  // las anota cada 5 minutos): se vuelven a leer cada 2. Si la tabla no está o
+  // las anota cada 5 minutos): se vuelven a leer cada minuto. Si la tabla no está o
   // falla, el tablero anda igual, sin avisos.
   // Lo mismo con las citas de las agendas y con los procesos: una reserva
   // nueva (la mueve a Entrevista) o una respuesta al situacional (la tilda)
@@ -145,10 +172,21 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
     if (primeraVuelta.current) primeraVuelta.current = false;
     else await recargarProcesos().catch(() => undefined);
   }, [recargarProcesos]);
+  // Cada minuto mientras se mira, y en el momento al volver a la pestaña: lo
+  // que tildan los scripts aparece sin recargar la página.
   useEffect(() => {
     leerRespuestas();
-    const t = setInterval(leerRespuestas, 2 * 60 * 1000);
-    return () => clearInterval(t);
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') leerRespuestas();
+    }, 60 * 1000);
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') leerRespuestas();
+    };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', alVolver);
+    };
   }, [leerRespuestas]);
 
   const cargar = useCallback(async () => {
