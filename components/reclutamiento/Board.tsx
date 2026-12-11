@@ -19,12 +19,14 @@ import {
   type EtapaK,
   type Entrev,
   type Proc,
+  type RespRow,
 } from './datos';
 import type { Ctx } from './Tablero';
+import { AvisoRespuesta } from './Respuestas';
 
 const FINALES: EtapaK[] = ['comenzo', 'no_avanza'];
 
-export function Board({ procs, pais, entrevs, ctx }: { procs: Proc[]; pais: PaisFilter; entrevs: Entrev[]; ctx: Ctx }) {
+export function Board({ procs, pais, entrevs, resps, ctx }: { procs: Proc[]; pais: PaisFilter; entrevs: Entrev[]; resps: RespRow[]; ctx: Ctx }) {
   const [rec, setRec] = useState<'T' | string>('T');
   const [motF, setMotF] = useState('');
   const [arrastrando, setArrastrando] = useState<string | null>(null);
@@ -33,6 +35,8 @@ export function Board({ procs, pais, entrevs, ctx }: { procs: Proc[]; pais: Pais
 
   const vis = procs.filter((x) => rec === 'T' || x.recruiter === rec);
   const evPor = new Map(entrevs.map((e) => [e.proceso_id, e]));
+  const respPor = new Map<string, RespRow[]>();
+  for (const r of resps) respPor.set(r.proceso_id, [...(respPor.get(r.proceso_id) ?? []), r]);
 
   function soltar(destino: EtapaK) {
     const x = procs.find((p) => p.id === arrastrando);
@@ -119,6 +123,7 @@ export function Board({ procs, pais, entrevs, ctx }: { procs: Proc[]; pais: Pais
                         key={x.id}
                         x={x}
                         ev={evPor.get(x.id) ?? null}
+                        resps={respPor.get(x.id) ?? []}
                         ahora={ahora}
                         ctx={ctx}
                         arrastrada={arrastrando === x.id}
@@ -144,6 +149,7 @@ export function Board({ procs, pais, entrevs, ctx }: { procs: Proc[]; pais: Pais
 function Tarjeta({
   x,
   ev,
+  resps,
   ahora,
   ctx,
   arrastrada,
@@ -151,6 +157,7 @@ function Tarjeta({
 }: {
   x: Proc;
   ev: Entrev | null;
+  resps: RespRow[];
   ahora: number;
   ctx: Ctx;
   arrastrada: boolean;
@@ -309,6 +316,7 @@ function Tarjeta({
         <span>{diasTxt}</span>
         {x.importado && <span title="Cargado desde la planilla Proceso y Contratos">planilla</span>}
       </div>
+      <AvisoRespuesta procesoId={x.id} resps={resps} ctx={ctx} />
       {uy && faltaDgi(x) && x.etapa !== 'propuesta' && <span className="tagdgi">Falta comprobante DGI</span>}
       {extra}
       {fueraPlazo}

@@ -19,7 +19,7 @@ import { Bandeja } from './Bandeja';
 import { Board } from './Board';
 import { FichaProceso } from './FichaProceso';
 import { Metricas } from './Metricas';
-import { ETAPA, Conflicto, archivada, dias, fecha, norm, type Entrev, type MailRow, type Mov, type Proc } from './datos';
+import { ETAPA, Conflicto, archivada, dias, fecha, norm, type Entrev, type MailRow, type Mov, type Proc, type RespRow } from './datos';
 import './tablero.css';
 
 /**
@@ -68,6 +68,8 @@ export type Ctx = {
   agregarDecision: (d: DecisionRow) => void;
   agregarProc: (p: Proc) => void;
   setProc: (p: Proc) => void;
+  // Apaga en pantalla el aviso de "Respondió" (la base ya se marcó).
+  respuestasVistas: (procesoId: string, cuando: string) => void;
   abrirFicha: (id: string, pedirMotivo?: boolean) => void;
   cerrarFicha: () => void;
 };
@@ -90,6 +92,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   const [movs, setMovs] = useState<Mov[]>([]);
   const [mails, setMails] = useState<MailRow[]>([]);
   const [entrevs, setEntrevs] = useState<Entrev[]>([]);
+  const [resps, setResps] = useState<RespRow[]>([]);
 
   const [vista, setVista] = useState<Vista>('revision');
   const [actual, setActual] = useState<string | null>(null);
@@ -117,6 +120,21 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
     setMails(ml);
     setEntrevs(e);
   }, []);
+
+  // Las respuestas llegan solas mientras el tablero está abierto (el script
+  // las anota cada 5 minutos): se vuelven a leer cada 2. Si la tabla no está o
+  // falla, el tablero anda igual, sin avisos.
+  const leerRespuestas = useCallback(async () => {
+    const r = await leerTodo<RespRow>('reclu_respuestas', 'id,proceso_id,pais,thread_id,recibida_at,con_adjunto,rebote,vista_at,vista_por', 'recibida_at').catch(
+      () => null,
+    );
+    if (r) setResps(r);
+  }, []);
+  useEffect(() => {
+    leerRespuestas();
+    const t = setInterval(leerRespuestas, 2 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [leerRespuestas]);
 
   const cargar = useCallback(async () => {
     setError(null);
@@ -205,7 +223,13 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
       // El mail y el movimiento recién anotados, para que la ficha los muestre.
       recargarProcesos();
     },
-    setProc: (p) => setProcs((prev) => prev.map((x) => (x.id === p.id ? p : x))),
+    setProc: (p) => {
+      // Si cambió de etapa, moverEtapa ya marcó las respuestas como vistas.
+      if (procs.find((x) => x.id === p.id)?.etapa !== p.etapa) ctx.respuestasVistas(p.id, new Date().toISOString());
+      setProcs((prev) => prev.map((x) => (x.id === p.id ? p : x)));
+    },
+    respuestasVistas: (id, cuando) =>
+      setResps((prev) => prev.map((r) => (r.proceso_id === id && !r.vista_at ? { ...r, vista_at: cuando, vista_por: userEmail ?? null } : r))),
     abrirFicha: (id, pedirMotivo = false) => setFicha({ id, pedirMotivo }),
     cerrarFicha: () => setFicha(null),
   };
@@ -331,7 +355,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
         <Bandeja posts={postsPais} cruces={cruces} decision={decision} actual={actual} setActual={setActual} activo={!ficha} ctx={ctx} />
       )}
       {vista === 'tablero' && (
-        <Board procs={procsPais} pais={pais} entrevs={entrevs} ctx={ctx} />
+        <Board procs={procsPais} pais={pais} entrevs={entrevs} resps={resps} ctx={ctx} />
       )}
       {vista === 'metricas' && <Metricas procs={procsPais} movs={movs} pais={pais} />}
 
@@ -344,6 +368,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
           cruce={postFicha ? cruces.get(postFicha.id) : undefined}
           movs={movs.filter((m) => m.proceso_id === procFicha.id)}
           mails={mails.filter((m) => m.proceso_id === procFicha.id)}
+          resps={resps.filter((r) => r.proceso_id === procFicha.id)}
           entrev={entrevs.find((e) => e.proceso_id === procFicha.id) ?? null}
           setEntrev={(e) => setEntrevs((prev) => [...prev.filter((z) => z.proceso_id !== e.proceso_id), e])}
           ctx={ctx}

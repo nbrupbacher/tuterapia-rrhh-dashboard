@@ -102,6 +102,20 @@ export type MailRow = {
   enviado_at: string | null;
 };
 
+// Una respuesta de la persona a un mail de la cola. Solo el aviso: el texto
+// se lee en Gmail (docs/reclutamiento-tablero.md, "Respuestas").
+export type RespRow = {
+  id: string;
+  proceso_id: string;
+  pais: 'AR' | 'UY';
+  thread_id: string;
+  recibida_at: string;
+  con_adjunto: boolean;
+  rebote: boolean;
+  vista_at: string | null;
+  vista_por: string | null;
+};
+
 // Los únicos dos recruiters hoy. La columna es texto libre a propósito: si
 // cambia el equipo se toca esta lista, no la base.
 export const RECRUITERS = ['Orne', 'Belu'] as const;
@@ -353,6 +367,23 @@ export async function encolarMail(x: Pick<Proc, 'id' | 'pais' | 'email' | 'nombr
   if (error) throw new Error(`No se pudo anotar el mail "${TEXTO_MAIL[tipo]}": ${error.message}`);
 }
 
+/** El hilo en la casilla del país; authuser elige la cuenta si hay varias abiertas. */
+export function linkHilo(r: Pick<RespRow, 'pais' | 'thread_id'>): string {
+  return `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(CASILLA[r.pais])}#all/${r.thread_id}`;
+}
+
+/** Marca como vistas las respuestas sin ver de una persona. Devuelve la hora usada. */
+export async function marcarRespuestasVistas(procesoId: string, userEmail: string): Promise<string> {
+  const ahora = new Date().toISOString();
+  const { error } = await getSupabase()
+    .from('reclu_respuestas')
+    .update({ vista_at: ahora, vista_por: userEmail })
+    .eq('proceso_id', procesoId)
+    .is('vista_at', null);
+  if (error) throw new Error(`No se pudo marcar como visto: ${error.message}`);
+  return ahora;
+}
+
 /**
  * Cambia de etapa solo si sigue en la que vemos: dos personas con el tablero
  * abierto pueden apretar a la vez, y sin el `.eq('etapa', …)` la segunda
@@ -383,6 +414,9 @@ export async function moverEtapa(
     .insert({ proceso_id: x.id, de_etapa: x.etapa, a_etapa: a, motivo: opts.motivo ?? null, hecho_por: userEmail });
   if (em) throw new Error(`Se movió, pero no quedó en el historial: ${em.message}`);
   if (opts.mail) await encolarMail(nuevo, opts.mail, userEmail);
+  // Moverla es haberla atendido: el aviso de "Respondió" se apaga. Si falla
+  // no importa, queda prendido y se marca a mano.
+  await marcarRespuestasVistas(x.id, userEmail).catch(() => undefined);
   return nuevo;
 }
 
