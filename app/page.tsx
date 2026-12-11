@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
 import { cumpleModalidad, normalizarTexto, type Ubicacion } from '@/lib/ubicaciones';
@@ -52,6 +52,20 @@ export default function DashboardPage() {
   const [selectedTherapist, setSelectedTherapist] = useState<TherapistView | null>(null);
 
   const [view, setView] = useState<View>('pred');
+  // La solapa Reclutamiento guarda su lugar en la dirección (#reclu/...): al
+  // recargar se vuelve ahí, no a Predicción.
+  const estuvoEnReclu = useRef(false);
+  useEffect(() => {
+    if (window.location.hash.startsWith('#reclu')) setView('reclu');
+  }, []);
+  useEffect(() => {
+    // Solo al salir de Reclutamiento: en la primera vuelta view todavía es
+    // 'pred' y borraría el lugar antes de leerlo.
+    if (view === 'reclu') estuvoEnReclu.current = true;
+    else if (estuvoEnReclu.current && window.location.hash.startsWith('#reclu')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, [view]);
   const [pais, setPais] = useState<PaisFilter>('T');
   const [tab, setTab] = useState<TabKey>('T');
   // FilterState NUEVO: accion + situacion (no más accionable/senal)
