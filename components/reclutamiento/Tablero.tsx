@@ -19,7 +19,7 @@ import { Bandeja } from './Bandeja';
 import { Board } from './Board';
 import { FichaProceso } from './FichaProceso';
 import { Metricas } from './Metricas';
-import { ETAPA, Conflicto, archivada, dias, fecha, norm, type Entrev, type MailRow, type Mov, type Proc, type RespRow } from './datos';
+import { ETAPA, Conflicto, archivada, dias, fecha, norm, type Entrev, type MailRow, type Mov, type Proc, type RespRow, type CitaRow } from './datos';
 import './tablero.css';
 
 /**
@@ -70,6 +70,8 @@ export type Ctx = {
   setProc: (p: Proc) => void;
   // Apaga en pantalla el aviso de "Respondió" (la base ya se marcó).
   respuestasVistas: (procesoId: string, cuando: string) => void;
+  // Apaga en pantalla el aviso de cancelación de una cita.
+  citaVista: (citaId: string, cuando: string) => void;
   abrirFicha: (id: string, pedirMotivo?: boolean) => void;
   cerrarFicha: () => void;
 };
@@ -93,6 +95,8 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   const [mails, setMails] = useState<MailRow[]>([]);
   const [entrevs, setEntrevs] = useState<Entrev[]>([]);
   const [resps, setResps] = useState<RespRow[]>([]);
+  const [citas, setCitas] = useState<CitaRow[]>([]);
+  const firmaCitas = useRef('');
 
   const [vista, setVista] = useState<Vista>('revision');
   const [actual, setActual] = useState<string | null>(null);
@@ -124,12 +128,22 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   // Las respuestas llegan solas mientras el tablero está abierto (el script
   // las anota cada 5 minutos): se vuelven a leer cada 2. Si la tabla no está o
   // falla, el tablero anda igual, sin avisos.
+  // Lo mismo con las citas de las agendas. Una reserva nueva mueve a la
+  // persona a Entrevista desde el servidor: si las citas cambiaron, se
+  // recargan también los procesos para que el tablero lo muestre.
   const leerRespuestas = useCallback(async () => {
-    const r = await leerTodo<RespRow>('reclu_respuestas', 'id,proceso_id,pais,thread_id,recibida_at,con_adjunto,rebote,vista_at,vista_por', 'recibida_at').catch(
-      () => null,
-    );
+    const [r, c] = await Promise.all([
+      leerTodo<RespRow>('reclu_respuestas', 'id,proceso_id,pais,thread_id,recibida_at,con_adjunto,rebote,vista_at,vista_por', 'recibida_at').catch(() => null),
+      leerTodo<CitaRow>('reclu_citas', 'id,proceso_id,recruiter,inicio,estado,historial,cancelada_at,vista_at,created_at,updated_at', 'created_at').catch(() => null),
+    ]);
     if (r) setResps(r);
-  }, []);
+    if (c) {
+      setCitas(c);
+      const firma = c.map((x) => `${x.id}:${x.updated_at}`).join('|');
+      if (firmaCitas.current && firma !== firmaCitas.current) recargarProcesos().catch(() => undefined);
+      firmaCitas.current = firma;
+    }
+  }, [recargarProcesos]);
   useEffect(() => {
     leerRespuestas();
     const t = setInterval(leerRespuestas, 2 * 60 * 1000);
@@ -228,6 +242,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
       if (procs.find((x) => x.id === p.id)?.etapa !== p.etapa) ctx.respuestasVistas(p.id, new Date().toISOString());
       setProcs((prev) => prev.map((x) => (x.id === p.id ? p : x)));
     },
+    citaVista: (id, cuando) => setCitas((prev) => prev.map((c) => (c.id === id ? { ...c, vista_at: cuando } : c))),
     respuestasVistas: (id, cuando) =>
       setResps((prev) => prev.map((r) => (r.proceso_id === id && !r.vista_at ? { ...r, vista_at: cuando, vista_por: userEmail ?? null } : r))),
     abrirFicha: (id, pedirMotivo = false) => setFicha({ id, pedirMotivo }),
@@ -355,7 +370,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
         <Bandeja posts={postsPais} cruces={cruces} decision={decision} actual={actual} setActual={setActual} activo={!ficha} ctx={ctx} />
       )}
       {vista === 'tablero' && (
-        <Board procs={procsPais} pais={pais} entrevs={entrevs} resps={resps} ctx={ctx} />
+        <Board procs={procsPais} pais={pais} entrevs={entrevs} resps={resps} citas={citas} ctx={ctx} />
       )}
       {vista === 'metricas' && <Metricas procs={procsPais} movs={movs} pais={pais} />}
 
@@ -369,6 +384,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
           movs={movs.filter((m) => m.proceso_id === procFicha.id)}
           mails={mails.filter((m) => m.proceso_id === procFicha.id)}
           resps={resps.filter((r) => r.proceso_id === procFicha.id)}
+          citas={citas.filter((c) => c.proceso_id === procFicha.id)}
           entrev={entrevs.find((e) => e.proceso_id === procFicha.id) ?? null}
           setEntrev={(e) => setEntrevs((prev) => [...prev.filter((z) => z.proceso_id !== e.proceso_id), e])}
           ctx={ctx}

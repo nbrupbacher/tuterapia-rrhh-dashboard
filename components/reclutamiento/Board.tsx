@@ -20,13 +20,15 @@ import {
   type Entrev,
   type Proc,
   type RespRow,
+  type CitaRow,
 } from './datos';
 import type { Ctx } from './Tablero';
 import { AvisoRespuesta } from './Respuestas';
+import { AvisoCancelacion, Reprog } from './Citas';
 
 const FINALES: EtapaK[] = ['comenzo', 'no_avanza'];
 
-export function Board({ procs, pais, entrevs, resps, ctx }: { procs: Proc[]; pais: PaisFilter; entrevs: Entrev[]; resps: RespRow[]; ctx: Ctx }) {
+export function Board({ procs, pais, entrevs, resps, citas, ctx }: { procs: Proc[]; pais: PaisFilter; entrevs: Entrev[]; resps: RespRow[]; citas: CitaRow[]; ctx: Ctx }) {
   const [rec, setRec] = useState<'T' | string>('T');
   const [motF, setMotF] = useState('');
   const [arrastrando, setArrastrando] = useState<string | null>(null);
@@ -37,6 +39,8 @@ export function Board({ procs, pais, entrevs, resps, ctx }: { procs: Proc[]; pai
   const evPor = new Map(entrevs.map((e) => [e.proceso_id, e]));
   const respPor = new Map<string, RespRow[]>();
   for (const r of resps) respPor.set(r.proceso_id, [...(respPor.get(r.proceso_id) ?? []), r]);
+  const citaPor = new Map<string, CitaRow[]>();
+  for (const c of citas) citaPor.set(c.proceso_id, [...(citaPor.get(c.proceso_id) ?? []), c]);
 
   function soltar(destino: EtapaK) {
     const x = procs.find((p) => p.id === arrastrando);
@@ -124,6 +128,7 @@ export function Board({ procs, pais, entrevs, resps, ctx }: { procs: Proc[]; pai
                         x={x}
                         ev={evPor.get(x.id) ?? null}
                         resps={respPor.get(x.id) ?? []}
+                        citas={citaPor.get(x.id) ?? []}
                         ahora={ahora}
                         ctx={ctx}
                         arrastrada={arrastrando === x.id}
@@ -150,6 +155,7 @@ function Tarjeta({
   x,
   ev,
   resps,
+  citas,
   ahora,
   ctx,
   arrastrada,
@@ -158,6 +164,7 @@ function Tarjeta({
   x: Proc;
   ev: Entrev | null;
   resps: RespRow[];
+  citas: CitaRow[];
   ahora: number;
   ctx: Ctx;
   arrastrada: boolean;
@@ -192,7 +199,7 @@ function Tarjeta({
           {uy ? (
             <button className="btn d-av" onClick={() => llegoComprobante(x, ctx)}>Llegó el comprobante →</button>
           ) : (
-            <button className="btn d-av" onClick={() => avanzar(x, ctx)} title="Después se detecta solo con la reserva en la agenda">Agendó →</button>
+            <button className="btn d-av" onClick={() => avanzar(x, ctx)} title="Con la reserva en la agenda pasa sola a Entrevista. A mano, si agendó por otro lado.">Agendó →</button>
           )}
         </div>
       </>
@@ -206,7 +213,7 @@ function Tarjeta({
         </div>
         {venc && <div className="auto">⏰ {d} días sin agendar · alerta solo para nosotras</div>}
         <div className="acc">
-          <button className="btn d-av" onClick={() => avanzar(x, ctx)} title="Después se detecta solo con la reserva en la agenda">Agendó →</button>
+          <button className="btn d-av" onClick={() => avanzar(x, ctx)} title="Con la reserva en la agenda pasa sola a Entrevista. A mano, si agendó por otro lado.">Agendó →</button>
         </div>
       </>
     );
@@ -215,7 +222,7 @@ function Tarjeta({
     const n = (ev?.preguntas ?? []).filter((v) => v != null).length;
     extra = (
       <>
-        {x.entrevista_at && <div className="meta"><span>Entrevista {fecha(x.entrevista_at, true)}</span></div>}
+        {x.entrevista_at && <div className="meta"><span>Entrevista {fecha(x.entrevista_at, true)}</span><Reprog citas={citas} /></div>}
         {ev?.decision_final === 'en_duda' && <div className="auto">⚑ En duda · lo charlan antes de decidir</div>}
         <div className="check">
           <span className={ok(n)}>{n ? `✓ Evaluación ${n}/10 · sugiere ${s.t}` : '○ Evaluación sin completar'}</span>
@@ -316,6 +323,7 @@ function Tarjeta({
         <span>{diasTxt}</span>
         {x.importado && <span title="Cargado desde la planilla Proceso y Contratos">planilla</span>}
       </div>
+      <AvisoCancelacion citas={citas} ctx={ctx} />
       <AvisoRespuesta procesoId={x.id} resps={resps} ctx={ctx} />
       {uy && faltaDgi(x) && x.etapa !== 'propuesta' && <span className="tagdgi">Falta comprobante DGI</span>}
       {extra}
