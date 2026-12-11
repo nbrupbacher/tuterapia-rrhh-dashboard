@@ -36,17 +36,18 @@ const PAGINA = 1000;
 const COLS_POST =
   'id,postulado_at,pais,pais_texto,nombre,email,cuit,titulo,proceso_personal,experiencia_clinica,supervision,diez_horas,estado_planilla,zona:respuestas->>zona,modalidad:respuestas->>modalidad';
 
-// Siempre con orden hasta `id`: sin un orden único, al paginar de a 1000 se
-// pueden repetir o saltear filas.
-async function leerTodo<T>(tabla: string, columnas: string, orden?: string): Promise<T[]> {
+// Siempre con orden hasta una clave única: sin un orden único, al paginar de a
+// 1000 se pueden repetir o saltear filas. `reclu_entrevistas` no tiene `id`
+// (su clave es proceso_id): pedirle `id` rompía la carga de toda la solapa.
+async function leerTodo<T>(tabla: string, columnas: string, orden?: string, clave = 'id'): Promise<T[]> {
   const sb = getSupabase();
   const out: T[] = [];
   for (let i = 0; ; i += PAGINA) {
     const { data, error } = await sb
       .from(tabla)
       .select(columnas)
-      .order(orden ?? 'id', { ascending: false })
-      .order('id', { ascending: false })
+      .order(orden ?? clave, { ascending: false })
+      .order(clave, { ascending: false })
       .range(i, i + PAGINA - 1);
     if (error) throw new Error(`${tabla}: ${error.message}`);
     out.push(...((data ?? []) as T[]));
@@ -109,7 +110,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
       leerTodo<Proc>('reclu_procesos', '*', 'created_at'),
       leerTodo<Mov>('reclu_movimientos', 'id,proceso_id,de_etapa,a_etapa,motivo,hecho_por,created_at', 'created_at'),
       leerTodo<MailRow>('reclu_mails', 'id,proceso_id,pais,tipo,para,recruiter,estado,error,intentos,pedido_por,created_at,enviado_at', 'created_at'),
-      leerTodo<Entrev>('reclu_entrevistas', 'proceso_id,requisitos,preguntas,observaciones,decision_final,actualizado_por,updated_at', 'proceso_id'),
+      leerTodo<Entrev>('reclu_entrevistas', 'proceso_id,requisitos,preguntas,observaciones,decision_final,actualizado_por,updated_at', 'proceso_id', 'proceso_id'),
     ]);
     setProcs(p);
     setMovs(m);
