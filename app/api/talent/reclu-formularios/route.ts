@@ -24,13 +24,18 @@ const FORMS = {
 } as const;
 type FormK = keyof typeof FORMS;
 
-type Resp = { email?: string; nombre?: string; enviado_at?: string; resp_id?: string };
+type Resp = { email?: string; nombre?: string; enviado_at?: string; fila?: number };
 
-// Situacional: link a la respuesta de la persona (vista Individual del
-// formulario, abre con acceso de edición). Solo se arma con un id de Google.
-const FORM_SITUACIONAL = '1OEp0W_vVTXR3vWyrcuVxi4DpOF_-UFq0xIKBBcxM9dw';
-function urlSituacional(id: string | undefined): string | null {
-  return id && /^[\w-]{10,200}$/.test(id) ? `https://docs.google.com/forms/d/${FORM_SITUACIONAL}/edit#response=${id}` : null;
+// Situacional: link a la fila de la persona en la planilla de respuestas. El
+// link a la respuesta en el formulario (#response=) no sirve: Forms lo ignora
+// y abre siempre la respuesta 1. La fila la calcula el script por el orden de
+// las respuestas; vale mientras nadie ordene la planilla.
+const PLANILLA_SITUACIONAL = '1lS82S1-HFw-kOxsA6vmufypaGa7Y2izeGNC3_NLhnvY';
+const HOJA_SITUACIONAL = 1960736408;
+function urlSituacional(fila: number | undefined): string | null {
+  return Number.isInteger(fila) && fila! >= 2 && fila! <= 100000
+    ? `https://docs.google.com/spreadsheets/d/${PLANILLA_SITUACIONAL}/edit#gid=${HOJA_SITUACIONAL}&range=${fila}:${fila}`
+    : null;
 }
 type Proc = { id: string; etapa: string; email: string | null; nombre: string; hecho: string | null; situacional_url?: string | null };
 
@@ -96,11 +101,11 @@ export async function POST(request: Request) {
       sin_persona++;
       continue;
     }
-    const url = k === 'situacional' ? urlSituacional(r.resp_id) : null;
+    const url = k === 'situacional' ? urlSituacional(r.fila) : null;
     if (p.hecho) {
-      // Ya estaba tildado (a mano o antes del link): se completa solo el link.
-      if (url && !p.situacional_url) {
-        const { error: e1 } = await sb.from('reclu_procesos').update({ situacional_url: url }).eq('id', p.id).is('situacional_url', null);
+      // Ya estaba tildado (a mano o antes del link): se completa o corrige solo el link.
+      if (url && p.situacional_url !== url) {
+        const { error: e1 } = await sb.from('reclu_procesos').update({ situacional_url: url }).eq('id', p.id);
         if (e1) return errorJson(`Supabase: ${e1.message}`, 500);
         p.situacional_url = url;
       }

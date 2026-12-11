@@ -167,7 +167,7 @@ cambia.
 |---|---|
 | Agendó (Propuesta / Link de agenda → Entrevista) | La reserva en la agenda de Orne o Belu (ver "Agenda") |
 | Grabación de la entrevista | Carpeta "Meet Recordings", por fecha y nombre |
-| Respondió el situacional | El formulario (de talent@tuterapia.com.ar, recopila el mail). Lo avisa el script de agenda de esa cuenta; cruza por mail y, si no, por nombre único. Si responde estando en Entrevista, la tarjeta lo muestra. Guarda el link a su respuesta (`situacional_url`): "Ver situacional ↗" en la tarjeta y la ficha |
+| Respondió el situacional | El formulario (de talent@tuterapia.com.ar, recopila el mail). Lo avisa el script de agenda de esa cuenta; cruza por mail y, si no, por nombre único. Si responde estando en Entrevista, la tarjeta lo muestra. Guarda el link a su fila en la planilla de respuestas (`situacional_url`; la fila sale del orden de las respuestas, no ordenar la planilla): "Ver situacional ↗" en la tarjeta y la ficha |
 | Info plataforma y Especializaciones | Los formularios (Info Plataforma UY y AR, Especializaciones). Los lee el script de mails de talent@tuterapia.com.uy cada 5 minutos y manda solo mail, nombre y hora; cruza por mail (o nombre único). Tilda, no mueve de etapa |
 | Firmó T&C | Aviso de sobre completado de DocuSign a talent@ (va con copia) |
 
