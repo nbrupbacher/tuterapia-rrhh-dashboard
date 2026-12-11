@@ -360,6 +360,7 @@ export function FichaProceso({
                 <div className="fila" style={{ marginTop: 8 }}>
                   <button className="btn" onClick={() => setVerEval((v) => !v)}>{verEval ? 'Ocultar evaluación' : 'Ver evaluación completa'}</button>
                   {x.grabacion_url && <a className="btn" href={x.grabacion_url} target="_blank" rel="noopener noreferrer">Ver grabación ↗</a>}
+                  {x.situacional_url && <a className="btn" href={x.situacional_url} target="_blank" rel="noopener noreferrer">Ver situacional ↗</a>}
                 </div>
                 {verEval && (
                   <div style={{ marginTop: 8 }}>

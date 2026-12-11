@@ -229,6 +229,7 @@ function Tarjeta({
           {x.grabacion_url && <span className="ok">✓ Grabación encontrada</span>}
           {/* Lo tilda el formulario; puede llegar antes de pasarla a Situacional. */}
           {x.situacional_at && <span className="ok">✓ Ya respondió el situacional</span>}
+          {x.situacional_url && <a className="lnk" href={x.situacional_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Ver situacional ↗</a>}
         </div>
       </>
     );
@@ -238,6 +239,7 @@ function Tarjeta({
         <Check on={x.situacional_at} onClick={() => tildar(x, 'situacional_at', ctx)}>
           {x.situacional_at ? 'Respondió el situacional' : 'Todavía no respondió'}
         </Check>
+        {x.situacional_url && <a className="lnk" href={x.situacional_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Ver situacional ↗</a>}
       </div>
     );
   } else if (x.etapa === 'ultimos') {
