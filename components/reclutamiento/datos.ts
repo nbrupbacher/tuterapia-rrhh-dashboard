@@ -116,6 +116,40 @@ export type RespRow = {
   vista_por: string | null;
 };
 
+// Una entrevista reservada en la agenda de Orne o Belu
+// (docs/reclutamiento-tablero.md, "Agenda").
+export type CitaRow = {
+  id: string;
+  proceso_id: string;
+  recruiter: string;
+  inicio: string;
+  estado: 'reservada' | 'cancelada';
+  historial: { inicio: string; cambio_at: string }[];
+  cancelada_at: string | null;
+  vista_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Cuántas veces cambió la entrevista: citas nuevas después de la primera más cada cambio de hora. */
+export function reprogramaciones(citas: CitaRow[]): number {
+  if (!citas.length) return 0;
+  return citas.length - 1 + citas.reduce((n, c) => n + (c.historial?.length ?? 0), 0);
+}
+
+/** Aviso de cancelación: la última cita está cancelada y nadie lo vio. */
+export function cancelacionSinVer(citas: CitaRow[]): CitaRow | null {
+  const ult = citas.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).pop();
+  return ult && ult.estado === 'cancelada' && !ult.vista_at ? ult : null;
+}
+
+export async function marcarCancelacionVista(citaId: string, userEmail: string): Promise<string> {
+  const ahora = new Date().toISOString();
+  const { error } = await getSupabase().from('reclu_citas').update({ vista_at: ahora, vista_por: userEmail }).eq('id', citaId);
+  if (error) throw new Error(`No se pudo marcar como visto: ${error.message}`);
+  return ahora;
+}
+
 // Los únicos dos recruiters hoy. La columna es texto libre a propósito: si
 // cambia el equipo se toca esta lista, no la base.
 export const RECRUITERS = ['Orne', 'Belu'] as const;

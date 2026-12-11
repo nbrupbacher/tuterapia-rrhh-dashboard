@@ -133,6 +133,30 @@ en Gmail.
 - No avanza nada solo: un comprobante adjunto igual lo revisa Talent y
   aprieta "Llegó el comprobante".
 
+## Agenda
+
+Las entrevistas se reservan en la agenda de citas de Orne (cuenta
+talent@tuterapia.com.ar) o de Belu (cuenta people@tuterapia.com.uy). Un Apps
+Script en cada una de esas cuentas (`apps-script/agenda-reclutamiento`) le
+avisa a la Matrix cada 5 minutos:
+
+- **Reserva:** la persona pasa sola a Entrevista con la fecha y la hora. Se
+  la encuentra por el mail con que reservó; si reservó con otro, por el
+  nombre completo, y solo si hay una sola persona con ese nombre. Si no se la
+  encuentra, no se mueve a nadie: queda el botón "Agendó →" a mano.
+- **Reprogramación** (cambia la hora, o cancela y vuelve a reservar): no hay
+  aviso. La tarjeta muestra **↻ N** al lado de la fecha, en ámbar desde la
+  tercera vez. La ficha muestra cada fecha que tuvo.
+- **Cancelación:** aviso "❌ Canceló la entrevista" en la tarjeta hasta que
+  alguien aprieta Visto o la persona vuelve a reservar. No se la mueve de
+  etapa: Talent decide.
+- Solo cuentan los eventos con "Entrevista" en el título. No se guarda el
+  mail ni el nombre con que reservó, solo la cita.
+- El mail de confirmación lo manda Google desde la cuenta de la agenda (para
+  Orne, talent@tuterapia.com.ar aunque la persona sea de Uruguay). Si
+  responde ese mail, la respuesta va a esa cuenta y no aparece en
+  "Respondió".
+
 ## Lo automático
 
 Se conecta de a una pieza. Mientras una no esté conectada, se marca con un
@@ -141,7 +165,7 @@ cambia.
 
 | Qué | Cómo se detecta |
 |---|---|
-| Agendó (Propuesta / Link de agenda → Entrevista) | La reserva en la agenda de Orne o Belu |
+| Agendó (Propuesta / Link de agenda → Entrevista) | La reserva en la agenda de Orne o Belu (ver "Agenda") |
 | Grabación de la entrevista | Carpeta "Meet Recordings", por fecha y nombre |
 | Respondió el situacional | Planilla del situacional (hoy no tiene mail: cruza por nombre) |
 | Info plataforma y Especializaciones | Su mail aparece en cada planilla |
