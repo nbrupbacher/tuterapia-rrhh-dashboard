@@ -227,6 +227,8 @@ function Tarjeta({
         <div className="check">
           <span className={ok(n)}>{n ? `✓ Evaluación ${n}/10 · sugiere ${s.t}` : '○ Evaluación sin completar'}</span>
           {x.grabacion_url && <span className="ok">✓ Grabación encontrada</span>}
+          {/* Lo tilda el formulario; puede llegar antes de pasarla a Situacional. */}
+          {x.situacional_at && <span className="ok">✓ Ya respondió el situacional</span>}
         </div>
       </>
     );

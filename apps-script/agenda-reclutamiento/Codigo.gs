@@ -7,7 +7,11 @@
  * cruza con la persona: una reserva la pasa a Entrevista, un cambio suma una
  * reprogramación (↻) y una cancelación prende un aviso.
  *
- * No manda mails ni toca el calendario: solo lee.
+ * En talent@tuterapia.com.ar además avisa las respuestas del formulario
+ * situacional (el formulario es de esa cuenta): la Matrix tilda "Respondió
+ * el situacional".
+ *
+ * No manda mails ni toca el calendario ni el formulario: solo lee.
  *
  * Para instalarlo:
  *   1. Servicios → + → Google Calendar API (identificador "Calendar").
@@ -23,6 +27,13 @@ const API = 'https://tuterapia-rrhh-dashboard.vercel.app/api/talent/reclu-citas'
 // citas se llaman "Entrevistas Tu Terapia" (Orne) y "Entrevista Tu Terapia"
 // (Belu); el resto del calendario (reuniones, seguimientos) no se manda.
 const TITULO = /entrevista/i;
+
+// Formulario situacional ("Conociendo más sobre tu mirada clínica"). Solo en
+// la cuenta dueña del formulario; en la de Belu queda vacío.
+const FORM_SITUACIONAL = Session.getEffectiveUser().getEmail().toLowerCase() === 'talent@tuterapia.com.ar'
+  ? '1OEp0W_vVTXR3vWyrcuVxi4DpOF_-UFq0xIKBBcxM9dw'
+  : '';
+const API_SITUACIONAL = API.replace('/reclu-citas', '/reclu-situacional');
 
 // La primera vez mira desde hace unos días: si alguien reservó antes de
 // instalarlo, igual aparece.
@@ -49,11 +60,17 @@ function chequear() {
   if (typeof Calendar === 'undefined') { Logger.log('Falta agregar el servicio Google Calendar API.'); return; }
   const r = enviar([]);
   Logger.log('Matrix OK: ' + JSON.stringify(r));
+  if (FORM_SITUACIONAL) {
+    const f = FormApp.openById(FORM_SITUACIONAL);
+    Logger.log('Situacional: "' + f.getTitle() + '", ' + f.getResponses().length + ' respuestas.');
+    Logger.log('Matrix OK: ' + JSON.stringify(pedir(API_SITUACIONAL, { respuestas: [] })));
+  }
 }
 
 // Si algo quedó raro, la próxima vuelta vuelve a mirar todo desde el principio.
 function empezarDeNuevo() {
   PropertiesService.getScriptProperties().deleteProperty(PROP_SYNC);
+  PropertiesService.getScriptProperties().deleteProperty(PROP_SITUACIONAL);
   Logger.log('La próxima vuelta mira de nuevo los últimos ' + DIAS_ATRAS_PRIMERA_VEZ + ' días.');
 }
 
@@ -89,9 +106,52 @@ function revisarAgenda() {
     props.setProperty(PROP_SYNC, res.nextSyncToken);
   } catch (err) {
     Logger.log('Agenda: ' + err.message);
-  } finally {
-    lock.releaseLock();
   }
+  // Aparte: si la agenda falla, el situacional igual se revisa (y al revés).
+  try { revisarSituacional(); } catch (err) { Logger.log('Situacional: ' + err.message); }
+  lock.releaseLock();
+}
+
+/* ---------- Formulario situacional ---------- */
+
+const PROP_SITUACIONAL = 'situacionalDesde';
+
+// Manda las respuestas que entraron desde la vuelta anterior: mail (lo pide
+// el formulario), nombre y hora. La Matrix tilda a quien corresponda.
+function revisarSituacional() {
+  if (!FORM_SITUACIONAL) return;
+  const props = PropertiesService.getScriptProperties();
+  const desde = new Date(Number(props.getProperty(PROP_SITUACIONAL) || (Date.now() - DIAS_ATRAS_PRIMERA_VEZ * 86400000)));
+  const hasta = Date.now();
+  const resps = FormApp.openById(FORM_SITUACIONAL).getResponses(desde);
+  if (resps.length) {
+    const lista = resps.map(r => {
+      const nombre = r.getItemResponses().find(i => /nombre/i.test(i.getItem().getTitle()));
+      return {
+        email: r.getRespondentEmail() || '',
+        nombre: nombre ? String(nombre.getResponse()) : '',
+        enviado_at: r.getTimestamp().toISOString(),
+      };
+    });
+    const res = pedir(API_SITUACIONAL, { respuestas: lista });
+    if (res.marcadas || res.sin_persona) Logger.log('Situacional: ' + JSON.stringify(res));
+  }
+  // Recién después de que la Matrix las recibió.
+  props.setProperty(PROP_SITUACIONAL, String(hasta));
+}
+
+function pedir(url, cuerpo) {
+  const r = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(cuerpo),
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true,
+  });
+  let json = {};
+  try { json = JSON.parse(r.getContentText()); } catch (e) {}
+  if (r.getResponseCode() >= 300) throw new Error('La Matrix contestó: ' + (json.error || ('HTTP ' + r.getResponseCode())));
+  return json;
 }
 
 function leerCambios(token) {
@@ -130,15 +190,5 @@ function aEvento(e) {
 }
 
 function enviar(eventos) {
-  const r = UrlFetchApp.fetch(API, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify({ eventos: eventos }),
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-    muteHttpExceptions: true,
-  });
-  let json = {};
-  try { json = JSON.parse(r.getContentText()); } catch (e) {}
-  if (r.getResponseCode() >= 300) throw new Error('La Matrix contestó: ' + (json.error || ('HTTP ' + r.getResponseCode())));
-  return json;
+  return pedir(API, { eventos: eventos });
 }

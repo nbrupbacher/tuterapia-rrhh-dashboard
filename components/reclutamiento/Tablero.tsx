@@ -96,7 +96,8 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   const [entrevs, setEntrevs] = useState<Entrev[]>([]);
   const [resps, setResps] = useState<RespRow[]>([]);
   const [citas, setCitas] = useState<CitaRow[]>([]);
-  const firmaCitas = useRef('');
+  // La primera lectura ya la hace cargar(): el intervalo recarga desde la segunda.
+  const primeraVuelta = useRef(true);
 
   const [vista, setVista] = useState<Vista>('revision');
   const [actual, setActual] = useState<string | null>(null);
@@ -128,9 +129,10 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   // Las respuestas llegan solas mientras el tablero está abierto (el script
   // las anota cada 5 minutos): se vuelven a leer cada 2. Si la tabla no está o
   // falla, el tablero anda igual, sin avisos.
-  // Lo mismo con las citas de las agendas. Una reserva nueva mueve a la
-  // persona a Entrevista desde el servidor: si las citas cambiaron, se
-  // recargan también los procesos para que el tablero lo muestre.
+  // Lo mismo con las citas de las agendas y con los procesos: una reserva
+  // nueva (la mueve a Entrevista) o una respuesta al situacional (la tilda)
+  // se escriben desde el servidor, y el tablero tiene que mostrarlas sin
+  // recargar la página.
   const leerRespuestas = useCallback(async () => {
     const [r, c] = await Promise.all([
       leerTodo<RespRow>('reclu_respuestas', 'id,proceso_id,pais,thread_id,recibida_at,con_adjunto,rebote,vista_at,vista_por', 'recibida_at').catch(() => null),
@@ -139,10 +141,9 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
     if (r) setResps(r);
     if (c) {
       setCitas(c);
-      const firma = c.map((x) => `${x.id}:${x.updated_at}`).join('|');
-      if (firmaCitas.current && firma !== firmaCitas.current) recargarProcesos().catch(() => undefined);
-      firmaCitas.current = firma;
     }
+    if (primeraVuelta.current) primeraVuelta.current = false;
+    else await recargarProcesos().catch(() => undefined);
   }, [recargarProcesos]);
   useEffect(() => {
     leerRespuestas();
