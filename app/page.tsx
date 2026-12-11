@@ -16,7 +16,9 @@ import { GrowthView } from '@/components/GrowthView';
 import { IntervenidosView } from '@/components/IntervenidosView';
 import { NovedadesTicker } from '@/components/NovedadesTicker';
 import { EnVivoView } from '@/components/EnVivoView';
-import { ReclutamientoView } from '@/components/ReclutamientoView';
+// La solapa vieja (components/ReclutamientoView.tsx) queda en el repo como
+// vuelta atrás: para volver, se cambia este import y el render de 'reclu'.
+import { Tablero as ReclutamientoTablero } from '@/components/reclutamiento/Tablero';
 import { segmento } from '@/lib/helpers';
 import { fetchActiveInterventions } from '@/lib/interventions';
 import type { AccionId, SituacionId } from '@/lib/constants-matrix';
@@ -332,7 +334,7 @@ export default function DashboardPage() {
         {view === 'vivo' ? (
           <EnVivoView pais={pais} therapists={therapists} onRowClick={setSelectedTherapist} />
         ) : view === 'reclu' ? (
-          <ReclutamientoView pais={pais} userEmail={userEmail} />
+          <ReclutamientoTablero pais={pais} userEmail={userEmail} />
         ) : therapists.length === 0 ? (
           <div className="empty-wrap"><h3>No hay datos cargados todavía</h3></div>
         ) : view === 'prog' ? (

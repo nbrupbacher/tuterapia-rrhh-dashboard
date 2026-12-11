@@ -1,0 +1,469 @@
+/**
+ * Solapa Reclutamiento, tablero por etapas: tipos, reglas y escrituras.
+ *
+ * Las reglas salen de docs/reclutamiento-tablero.md (si una cambia, se cambia
+ * primero ahí). El cruce con quienes ya estuvieron y los mínimos siguen en
+ * lib/reclutamiento.ts: acá no se reinventan.
+ *
+ * Todo lo que escribe está en este archivo, para que se vea en un solo lugar
+ * qué toca la base cada botón:
+ *   - reclu_procesos: una fila por persona en proceso.
+ *   - reclu_movimientos: una línea por cada cambio de etapa. Nunca se borra:
+ *     de ahí salen los tiempos de Métricas.
+ *   - reclu_mails: la cola. La Matrix no manda mails; anota el pendiente y el
+ *     Apps Script de la casilla del país lo manda. `modo_prueba` NO se toca
+ *     desde acá: el default de la tabla (true) es la seguridad, y se apaga
+ *     solo cuando Caro lo dice.
+ */
+
+import { getSupabase } from '@/lib/supabase';
+import type { Cruce, Postulacion } from '@/lib/reclutamiento';
+
+export type EtapaK =
+  | 'propuesta'
+  | 'agenda'
+  | 'entrevista'
+  | 'situacional'
+  | 'ultimos'
+  | 'tyc'
+  | 'activar'
+  | 'comenzo'
+  | 'no_avanza';
+
+export type TipoMail = 'propuesta' | 'agenda_uy' | 'proximo' | 'ultimos' | 'tyc' | 'comienza' | 'devolucion';
+
+export type Proc = {
+  id: string;
+  postulacion_id: string | null;
+  planilla_clave: string | null;
+  pais: 'AR' | 'UY';
+  nombre: string;
+  email: string | null;
+  telefono: string | null;
+  recruiter: string;
+  etapa: EtapaK;
+  etapa_desde: string | null;
+  destacado: boolean;
+  motivo_no_avanza: string | null;
+  salio_en: string | null;
+  entrevista_at: string | null;
+  grabacion_url: string | null;
+  situacional_at: string | null;
+  info_plataforma_at: string | null;
+  especializaciones_at: string | null;
+  tyc_enviado_at: string | null;
+  tyc_firmado_at: string | null;
+  dgi_recibido_at: string | null;
+  dgi_link: string | null;
+  dgi_excepcion: boolean;
+  perfil_activado_at: string | null;
+  links_enviados_at: string | null;
+  wpp_caro_at: string | null;
+  wpp_orne_at: string | null;
+  importado: boolean;
+  actualizado_por: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Mov = {
+  id: string;
+  proceso_id: string;
+  de_etapa: string | null;
+  a_etapa: string;
+  motivo: string | null;
+  hecho_por: string;
+  created_at: string;
+};
+
+// 1 cumple / 0 no cumple; 0 Bien / 1 A revisar / 2 Mal; null = sin marcar.
+export type Entrev = {
+  proceso_id: string;
+  requisitos: (number | null)[];
+  preguntas: (number | null)[];
+  observaciones: string[];
+  decision_final: 'avanza' | 'en_duda' | 'no_avanza' | null;
+  actualizado_por: string | null;
+  updated_at: string;
+};
+
+export type MailRow = {
+  id: string;
+  proceso_id: string | null;
+  pais: 'AR' | 'UY';
+  tipo: TipoMail;
+  para: string;
+  recruiter: string | null;
+  estado: 'pendiente' | 'enviado' | 'error' | 'cancelado';
+  error: string | null;
+  intentos: number;
+  pedido_por: string;
+  created_at: string;
+  enviado_at: string | null;
+};
+
+// Los únicos dos recruiters hoy. La columna es texto libre a propósito: si
+// cambia el equipo se toca esta lista, no la base.
+export const RECRUITERS = ['Orne', 'Belu'] as const;
+
+export const CASILLA: Record<'AR' | 'UY', string> = { AR: 'talent@tuterapia.com.ar', UY: 'talent@tuterapia.com.uy' };
+
+export const MOTIVOS = [
+  'No contesta',
+  'Fuera de plazo',
+  'Propuesta económica',
+  'Presencia',
+  'No se presentó',
+  'No cumple requisitos',
+  'No pasó la entrevista',
+  'Desistió',
+  'Otro',
+];
+
+export const MIN = ['Título habilitado', 'Proceso personal (1 año)', 'Experiencia clínica', 'Supervisión individual', '10 horas semanales'];
+
+// Preguntas de la entrevista. true = ★, las que pesan: un "Mal" en
+// cualquiera sugiere "No avanza".
+export const PREG: [string, boolean][] = [
+  ['¿Cómo llegaste a Tu Terapia y qué investigaste?', false],
+  ['¿Qué buscás profesionalmente y cómo encaja TT?', false],
+  ['Experiencia clínica, marco y práctica concreta', true],
+  ['Formación y certificaciones posteriores', false],
+  ['Terapia personal: hace cuánto e impacto', false],
+  ['Supervisión: con quién, frecuencia, casos', true],
+  ['Procesos que no avanzan / sin cambios visibles', true],
+  ['Derivaciones: cuándo un caso no es para vos', true],
+  ['Qué necesitás seguir desarrollando', false],
+  ['¿Tenés alguna pregunta sobre Tu Terapia?', false],
+];
+export const REQS = ['¿Llegó a horario?', '¿Monotributo activo (AR) / unipersonal y RUT (UY)?', '¿De acuerdo con honorarios y propuesta?'];
+
+export type Etapa = {
+  k: EtapaK;
+  t: string;
+  que: string;
+  // Mail que sale al avanzar DESDE esta etapa con su botón.
+  mail: string | null;
+  mailTipo: TipoMail | null;
+  // La devolución sale sola solo desde estas (spec: Entrevista y Situacional).
+  devol?: boolean;
+  limT?: string;
+  soloUY?: boolean;
+  avanzar?: string;
+};
+
+export const ETAPAS: Etapa[] = [
+  {
+    k: 'propuesta',
+    t: 'Propuesta enviada',
+    que: 'AR: pasa a Entrevista cuando agenda. UY: espera el comprobante DGI. A los 7 días sin respuesta: alerta para nosotras (a la persona no le llega nada).',
+    mail: null,
+    mailTipo: null,
+    limT: '7 días',
+  },
+  {
+    k: 'agenda',
+    t: 'Link de agenda',
+    soloUY: true,
+    que: 'Solo Uruguay. Ya mandó el comprobante DGI y le salió el link de agenda. Pasa a Entrevista cuando agenda. A los 7 días sin agendar: alerta para nosotras.',
+    mail: null,
+    mailTipo: null,
+    limT: '7 días',
+  },
+  {
+    k: 'entrevista',
+    t: 'Entrevista',
+    que: 'Completar la evaluación. Si pasa: situacional. Si queda en duda, se queda acá hasta que lo charlen.',
+    mail: 'Próximo paso en el proceso de selección (situacional)',
+    mailTipo: 'proximo',
+    devol: true,
+    avanzar: 'Pasó → situacional',
+  },
+  {
+    k: 'situacional',
+    t: 'Situacional',
+    que: 'Responde el formulario situacional. Si no responde a tiempo, no hay recordatorio.',
+    mail: 'Últimos pasos (Info plataforma y Especializaciones)',
+    mailTipo: 'ultimos',
+    devol: true,
+    limT: 'próximo día hábil',
+    avanzar: 'Avanza',
+  },
+  {
+    k: 'ultimos',
+    t: 'Últimos pasos',
+    que: 'Info plataforma y Especializaciones. Se tilda cuando su mail aparece en cada planilla.',
+    mail: 'Términos y Condiciones, más el sobre de DocuSign',
+    mailTipo: 'tyc',
+    limT: '24 h',
+    avanzar: 'Enviar T&C',
+  },
+  {
+    k: 'tyc',
+    t: 'Términos y condiciones',
+    que: 'Firma en DocuSign: se tilda cuando llega a talent@ el aviso de sobre completado (talent@ va con copia en la plantilla). Pasar a Activar perfil no manda mail.',
+    mail: null,
+    mailTipo: null,
+    limT: '48 h',
+    avanzar: 'Activar perfil',
+  },
+  {
+    k: 'activar',
+    t: 'Activar perfil',
+    que: 'Al tildar Perfil activado sale "Comienza la experiencia", se tilda Links enviados y pasa sola a Comenzó. Los WhatsApp se tildan a mano, después.',
+    mail: 'Comienza la experiencia Tu Terapia',
+    mailTipo: 'comienza',
+    avanzar: 'Perfil activado',
+  },
+  { k: 'comenzo', t: 'Comenzó', que: 'Ya atiende. Queda acá 30 días, o hasta que se agenden los WhatsApp.', mail: null, mailTipo: null },
+  {
+    k: 'no_avanza',
+    t: 'No avanza',
+    que: 'Desde cualquier etapa, con motivo. La devolución sale sola solo desde Entrevista y Situacional. Acá queda 30 días; después se encuentra con el buscador.',
+    mail: null,
+    mailTipo: null,
+  },
+];
+export const ETAPA = Object.fromEntries(ETAPAS.map((e) => [e.k, e])) as Record<EtapaK, Etapa>;
+export const ORDEN: EtapaK[] = ETAPAS.map((e) => e.k);
+
+export const TEXTO_MAIL: Record<TipoMail, string> = {
+  propuesta: 'Propuesta',
+  agenda_uy: 'Agendá tu meet · especial Uruguay',
+  proximo: 'Próximo paso (situacional)',
+  ultimos: 'Últimos pasos',
+  tyc: 'Términos y Condiciones',
+  comienza: 'Comienza la experiencia Tu Terapia',
+  devolucion: 'Devolución del Proceso Tu Terapia',
+};
+
+// ===== Fechas =====
+const DIA = 86_400_000;
+export const ARCHIVO = 30;
+
+export function dias(desde: string | null | undefined, ahora = Date.now()): number | null {
+  if (!desde) return null;
+  return Math.max(0, Math.floor((ahora - Date.parse(desde)) / DIA));
+}
+
+export function fecha(iso: string | null | undefined, conHora = false): string {
+  if (!iso) return '—';
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  const f = d.toLocaleDateString('es-UY', { day: '2-digit', month: '2-digit' });
+  return conHora ? `${f} ${d.toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' })}` : f;
+}
+
+/** Fin del próximo día hábil (lun-vie) después de `desde`. Sin feriados. */
+function finProximoHabil(desde: string): number {
+  const d = new Date(desde);
+  do d.setDate(d.getDate() + 1);
+  while (d.getDay() === 0 || d.getDay() === 6);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+}
+
+const LIMITE_MS: Partial<Record<EtapaK, number>> = { propuesta: 7 * DIA, agenda: 7 * DIA, ultimos: DIA, tyc: 2 * DIA };
+
+export const faltaWpp = (x: Proc) => x.etapa === 'comenzo' && (!x.wpp_caro_at || !x.wpp_orne_at);
+
+/** Comenzó y No avanza se ven 30 días; Comenzó sigue si falta un WhatsApp. */
+export function archivada(x: Proc, ahora = Date.now()): boolean {
+  if (x.etapa !== 'comenzo' && x.etapa !== 'no_avanza') return false;
+  // Los importados no tienen fecha de etapa: cuenta desde que se cargaron.
+  const d = dias(x.etapa_desde ?? x.created_at, ahora) ?? 0;
+  // Los que vienen de la planilla sin fecha de etapa no tienen los WhatsApp
+  // tildados en la Matrix: si no se exceptúan, Comenzó se llenaría con todos
+  // los ingresos históricos.
+  const importadoViejo = x.importado && !x.etapa_desde;
+  return d > ARCHIVO && (!faltaWpp(x) || importadoViejo);
+}
+
+/**
+ * Vencido = ámbar con ⏰, un solo nivel. El plazo corre solo mientras
+ * esperamos a la persona: si ya respondió, la pelota la tiene Talent y no se
+ * marca. Sin `etapa_desde` (importados) no hay cómo contar: no se marca.
+ */
+export function vencido(x: Proc, ahora = Date.now()): boolean {
+  if (!x.etapa_desde) return false;
+  if (x.etapa === 'comenzo') return faltaWpp(x) && (dias(x.etapa_desde, ahora) ?? 0) > ARCHIVO;
+  if (x.etapa === 'situacional') return !x.situacional_at && ahora > finProximoHabil(x.etapa_desde);
+  if (x.etapa === 'ultimos' && x.info_plataforma_at && x.especializaciones_at) return false;
+  if (x.etapa === 'tyc' && x.tyc_firmado_at) return false;
+  const lim = LIMITE_MS[x.etapa];
+  return lim != null && ahora - Date.parse(x.etapa_desde) >= lim;
+}
+
+/** UY sin comprobante (y sin excepción) no puede seguir a situacional. */
+export const faltaDgi = (x: Proc) => x.pais === 'UY' && !x.dgi_recibido_at && !x.dgi_excepcion;
+
+// ===== Búsqueda =====
+export const norm = (s: string | null | undefined) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+// ===== Bandeja: qué propone la Matrix =====
+export type Propone = { k: 'g' | 'r'; t: string; razones: string[]; mirar: string[] };
+
+export function propuesta(p: Postulacion, c: Cruce): Propone {
+  const razones: string[] = [];
+  const faltan = c.minimosQueFaltan;
+  if (faltan.length) razones.push(`No cumple: ${faltan.join(', ')}.`);
+  if (c.historial === 'baja_nuestra') razones.push('La desvinculamos nosotros.');
+  if (faltan.length || c.historial === 'baja_nuestra') return { k: 'r', t: 'Propone: no avanza', razones, mirar: [] };
+  const mirar: string[] = [];
+  // El de las 10 horas se agregó después al form: vacío no frena, pero se mira.
+  if (!String(p.diez_horas ?? '').trim()) mirar.push('No respondió si tiene 10 horas semanales.');
+  if (c.historial === 'posible') mirar.push('Coincide por nombre con alguien que estuvo: confirmar si es la misma persona.');
+  if (c.historial === 'activo') mirar.push('Ya atiende en Tu Terapia: ¿segunda cuenta o cambió de mail?');
+  if (c.historial === 'baja_propia' || c.historial === 'baja') mirar.push('Ya estuvo en Tu Terapia y se fue: mirar el historial.');
+  if (c.decisionPrevia?.decision === 'no_avanza') mirar.push('Ya se postuló y no avanzó: mirar qué cambió.');
+  if (c.proceso && c.procesoPor === 'mail') mirar.push('Ya figura en la planilla Proceso y Contratos: puede que ya le hayan mandado la propuesta.');
+  const sinHist = c.historial === 'nuevo' && !c.previas.length;
+  return { k: 'g', t: 'Propone: avanza', razones: [`Cumple los 5 mínimos${mirar.length || !sinHist ? '.' : ' y no tiene historial.'}`], mirar };
+}
+
+// ===== Entrevista: decisión sugerida =====
+// La misma regla de la planilla: requisito sin cumplir → revisar; "Mal" en una
+// ★ o 2 "Mal" → No avanza; 1 "Mal" o 3 "A revisar" → En duda; si no, Avanza.
+export function sugerida(ev: Pick<Entrev, 'requisitos' | 'preguntas'> | null): { t: string; k: '' | 'g' | 'y' | 'r' } {
+  const r = ev?.requisitos ?? [];
+  const q = ev?.preguntas ?? [];
+  const marcadas = q.filter((x) => x != null).length;
+  if (!marcadas && !r.some((x) => x != null)) return { t: '—', k: '' };
+  if (r.some((x) => x === 0)) return { t: 'Falta un requisito', k: 'y' };
+  const mal = q.filter((x) => x === 2).length;
+  const amar = q.filter((x) => x === 1).length;
+  if (q.some((x, i) => x === 2 && PREG[i]?.[1])) return { t: 'No avanza', k: 'r' };
+  if (mal >= 2) return { t: 'No avanza', k: 'r' };
+  if (mal >= 1 || amar >= 3) return { t: 'En duda', k: 'y' };
+  return { t: 'Avanza', k: 'g' };
+}
+
+// ===== Escrituras =====
+export class Conflicto extends Error {}
+
+export async function encolarMail(x: Pick<Proc, 'id' | 'pais' | 'email' | 'nombre' | 'recruiter'>, tipo: TipoMail, userEmail: string) {
+  if (!x.email) throw new Error(`No tiene mail cargado: el mail "${TEXTO_MAIL[tipo]}" no se pudo anotar.`);
+  // Sin modo_prueba: lo pone la base (true). Ver el comentario de arriba.
+  const { error } = await getSupabase()
+    .from('reclu_mails')
+    .insert({ proceso_id: x.id, pais: x.pais, tipo, para: x.email, nombre: x.nombre, recruiter: x.recruiter, pedido_por: userEmail });
+  if (error) throw new Error(`No se pudo anotar el mail "${TEXTO_MAIL[tipo]}": ${error.message}`);
+}
+
+/**
+ * Cambia de etapa solo si sigue en la que vemos: dos personas con el tablero
+ * abierto pueden apretar a la vez, y sin el `.eq('etapa', …)` la segunda
+ * pisaría a la primera y mandaría el mail dos veces. Si no se actualizó
+ * ninguna fila, tira Conflicto y quien llama recarga.
+ */
+export async function moverEtapa(
+  x: Proc,
+  a: EtapaK,
+  userEmail: string,
+  opts: { extra?: Partial<Proc>; motivo?: string | null; mail?: TipoMail | null } = {},
+): Promise<Proc> {
+  // Antes de mover: si el mail no se puede anotar, mejor no mover (si no,
+  // queda en la etapa nueva sin el mail que le correspondía).
+  if (opts.mail && !x.email) throw new Error(`${x.nombre} no tiene mail cargado: no se movió. Cargalo en la ficha.`);
+  const sb = getSupabase();
+  const { data, error } = await sb
+    .from('reclu_procesos')
+    .update({ ...(opts.extra ?? {}), etapa: a, etapa_desde: new Date().toISOString(), actualizado_por: userEmail })
+    .eq('id', x.id)
+    .eq('etapa', x.etapa)
+    .select('*');
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Conflicto('Alguien la movió recién. Se recargó el tablero: fijate dónde quedó.');
+  const nuevo = data[0] as Proc;
+  const { error: em } = await sb
+    .from('reclu_movimientos')
+    .insert({ proceso_id: x.id, de_etapa: x.etapa, a_etapa: a, motivo: opts.motivo ?? null, hecho_por: userEmail });
+  if (em) throw new Error(`Se movió, pero no quedó en el historial: ${em.message}`);
+  if (opts.mail) await encolarMail(nuevo, opts.mail, userEmail);
+  return nuevo;
+}
+
+/** Cambios dentro de la etapa (tildes, links, teléfono). */
+export async function actualizar(x: Proc, cambios: Partial<Proc>, userEmail: string): Promise<Proc> {
+  const { data, error } = await getSupabase()
+    .from('reclu_procesos')
+    .update({ ...cambios, actualizado_por: userEmail })
+    .eq('id', x.id)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as Proc;
+}
+
+/**
+ * Bandeja → Orne/Belu. Primero el proceso: el índice único por postulación
+ * frena el doble click (o a dos personas a la vez) antes de que salga el
+ * mail dos veces.
+ */
+export async function avanzarPostulacion(
+  p: Postulacion,
+  recruiter: string,
+  comentario: string,
+  userEmail: string,
+): Promise<{ proc: Proc; decision: unknown }> {
+  const sb = getSupabase();
+  if (p.pais !== 'AR' && p.pais !== 'UY') throw new Error('Solo se procesan postulaciones de Argentina y Uruguay.');
+  const { data: proc, error: ep } = await sb
+    .from('reclu_procesos')
+    .insert({
+      postulacion_id: p.id,
+      pais: p.pais,
+      nombre: p.nombre,
+      email: p.email,
+      recruiter,
+      etapa: 'propuesta',
+      etapa_desde: new Date().toISOString(),
+      actualizado_por: userEmail,
+    })
+    .select('*')
+    .single();
+  if (ep) {
+    if (ep.code === '23505') throw new Conflicto('Esta postulación ya está en proceso (la pasó otra persona). Se recargó.');
+    throw new Error(ep.message);
+  }
+  const { data: dec, error: ed } = await sb
+    .from('postulacion_decisiones')
+    .insert({ postulacion_id: p.id, decision: 'avanza', motivo: `Avanza con ${recruiter}`, comentario: comentario.trim() || null, decidido_por: userEmail })
+    .select('id,postulacion_id,decision,motivo,comentario,decidido_por,created_at')
+    .single();
+  if (ed) throw new Error(`Quedó en proceso, pero no se guardó la decisión: ${ed.message}`);
+  const { error: em } = await sb
+    .from('reclu_movimientos')
+    .insert({ proceso_id: (proc as Proc).id, de_etapa: null, a_etapa: 'propuesta', hecho_por: userEmail });
+  if (em) throw new Error(`Quedó en proceso, pero no en el historial: ${em.message}`);
+  await encolarMail(proc as Proc, 'propuesta', userEmail);
+  return { proc: proc as Proc, decision: dec };
+}
+
+export async function noAvanzaPostulacion(p: Postulacion, motivo: string, comentario: string, userEmail: string) {
+  const { data, error } = await getSupabase()
+    .from('postulacion_decisiones')
+    .insert({ postulacion_id: p.id, decision: 'no_avanza', motivo, comentario: comentario.trim() || null, decidido_por: userEmail })
+    .select('id,postulacion_id,decision,motivo,comentario,decidido_por,created_at')
+    .single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function guardarEntrevista(e: Omit<Entrev, 'updated_at'>) {
+  const { error } = await getSupabase().from('reclu_entrevistas').upsert(e, { onConflict: 'proceso_id' });
+  if (error) throw new Error(error.message);
+}
+
+/** Link de Drive → reproductor embebido (para verlo sin abrir Drive). */
+export function drivePreview(url: string | null | undefined): string | null {
+  const u = String(url ?? '').trim().split(/[\s,]+/)[0];
+  const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/);
+  return m ? `https://drive.google.com/file/d/${m[1]}/preview` : null;
+}
+
+export const esLink = (s: string | null | undefined) => /^https?:\/\//i.test(String(s ?? '').trim());
+export const primerLink = (s: string) => s.trim().split(/[\s,]+/)[0];

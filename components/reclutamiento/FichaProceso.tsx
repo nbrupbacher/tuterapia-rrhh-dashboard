@@ -1,0 +1,618 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { Cruce, Postulacion } from '@/lib/reclutamiento';
+import { avanzar, guardarCampos, llegoComprobante, moverAMano, noAvanza, perfilActivado, tildar } from './acciones';
+import { BloquePostulacion } from './BloquePostulacion';
+import {
+  CASILLA,
+  ETAPA,
+  ETAPAS,
+  MOTIVOS,
+  PREG,
+  REQS,
+  TEXTO_MAIL,
+  dias,
+  esLink,
+  faltaDgi,
+  fecha,
+  guardarEntrevista,
+  sugerida,
+  type EtapaK,
+  type Entrev,
+  type MailRow,
+  type Mov,
+  type Proc,
+} from './datos';
+import type { Ctx } from './Tablero';
+
+const VACIA = (id: string): Entrev => ({
+  proceso_id: id,
+  requisitos: [null, null, null],
+  preguntas: Array(10).fill(null),
+  observaciones: Array(10).fill(''),
+  decision_final: null,
+  actualizado_por: null,
+  updated_at: '',
+});
+const TXT_DEC = { avanza: 'Avanza', en_duda: 'En duda', no_avanza: 'No avanza' } as const;
+const TXT_Q = ['Bien', 'A revisar', 'Mal'];
+
+export function FichaProceso({
+  x,
+  pedirMotivo: pedirInicial,
+  post,
+  cruce,
+  movs,
+  mails,
+  entrev,
+  setEntrev,
+  ctx,
+}: {
+  x: Proc;
+  pedirMotivo: boolean;
+  post: Postulacion | null;
+  cruce: Cruce | undefined;
+  movs: Mov[];
+  mails: MailRow[];
+  entrev: Entrev | null;
+  setEntrev: (e: Entrev) => void;
+  ctx: Ctx;
+}) {
+  const [pedirMotivo, setPedirMotivo] = useState(pedirInicial);
+  const [motivo, setMotivo] = useState('');
+  const [ev, setEv] = useState<Entrev>(() => normalizarEv(entrev, x.id));
+  const [estadoGuardado, setEstadoGuardado] = useState<'' | 'guardando' | 'ok' | 'error'>('');
+  const [verEval, setVerEval] = useState(false);
+  const [dgiLink, setDgiLink] = useState('');
+  const cerrarRef = useRef<HTMLButtonElement>(null);
+  const motivoRef = useRef<HTMLSelectElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const pendiente = useRef<Entrev | null>(null);
+  const et = ETAPA[x.etapa];
+  const d = dias(x.etapa_desde);
+
+  useEffect(() => {
+    (pedirMotivo ? motivoRef.current : cerrarRef.current)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && ctx.cerrarFicha();
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [ctx]);
+
+  // Si se cierra la ficha con un cambio sin guardar, se guarda igual.
+  useEffect(
+    () => () => {
+      if (pendiente.current) {
+        clearTimeout(timer.current);
+        guardarEntrevista(sinFecha(pendiente.current)).catch(() => {});
+      }
+    },
+    [],
+  );
+
+  // La evaluación se guarda sola (spec): cada cambio espera 800 ms sin otro
+  // antes de escribir, así marcar varias preguntas seguidas es una escritura.
+  function cambiarEv(nuevo: Entrev, inmediato = false) {
+    if (!ctx.userEmail) return ctx.toast('No se sabe quién está usando el dashboard: volvé a entrar.', true);
+    const e = { ...nuevo, actualizado_por: ctx.userEmail };
+    setEv(e);
+    pendiente.current = e;
+    setEstadoGuardado('guardando');
+    clearTimeout(timer.current);
+    const guardar = async () => {
+      pendiente.current = null;
+      try {
+        await guardarEntrevista(sinFecha(e));
+        setEntrev({ ...e, updated_at: new Date().toISOString() });
+        setEstadoGuardado('ok');
+      } catch (err) {
+        setEstadoGuardado('error');
+        ctx.toast(`No se guardó la evaluación: ${err instanceof Error ? err.message : ''}`, true);
+      }
+    };
+    if (inmediato) return guardar();
+    timer.current = setTimeout(guardar, 800);
+  }
+
+  async function decisionFinal(v: '' | 'avanza' | 'en_duda' | 'no_avanza') {
+    if (v === 'avanza' && faltaDgi(x)) {
+      ctx.toast('Falta el comprobante DGI de la unipersonal.');
+      return;
+    }
+    await cambiarEv({ ...ev, decision_final: v || null }, true);
+    if (v === 'avanza') avanzar(x, ctx);
+    else if (v === 'no_avanza') {
+      setPedirMotivo(true);
+      setMotivo('No pasó la entrevista');
+      setTimeout(() => motivoRef.current?.focus(), 0);
+    } else if (v === 'en_duda') ctx.toast(`${x.nombre}: queda en Entrevista marcada "En duda". No sale ningún mail.`);
+  }
+
+  const s = sugerida(ev);
+  const cuenta = [0, 1, 2].map((v) => ev.preguntas.filter((z) => z === v).length);
+  const evHecha = entrev && entrev.preguntas.some((z) => z != null);
+  const yaEntrevistada =
+    ['situacional', 'ultimos', 'tyc', 'activar', 'comenzo'].includes(x.etapa) ||
+    (x.etapa === 'no_avanza' && ['entrevista', 'situacional', 'ultimos', 'tyc', 'activar'].includes(x.salio_en ?? ''));
+
+  const moverOpc = ETAPAS.filter((e) => e.k !== 'no_avanza' && e.k !== x.etapa && !(e.soloUY && x.pais !== 'UY'));
+  const selectMover = (
+    <select
+      className="inp"
+      value=""
+      aria-label="Mover a mano"
+      onChange={(e) => {
+        const a = e.target.value as EtapaK;
+        if (a && window.confirm(`¿Mover a ${x.nombre} a "${ETAPA[a].t}"? Es para excepciones: no sale ningún mail.`)) moverAMano(x, a, ctx);
+      }}
+    >
+      <option value="">Mover a mano…</option>
+      {moverOpc.map((e) => (
+        <option key={e.k} value={e.k}>{e.t}</option>
+      ))}
+    </select>
+  );
+
+  return (
+    <div className="velo" onClick={(e) => e.target === e.currentTarget && ctx.cerrarFicha()}>
+      <div className="panel" role="dialog" aria-modal="true" aria-label={`Ficha de ${x.nombre}`}>
+        <div className="p-head">
+          <div>
+            <h2>
+              {x.destacado ? '★ ' : ''}
+              {x.nombre}
+            </h2>
+            <div className="p-meta">
+              <span className={`tag ${x.pais}`}>{x.pais === 'AR' ? 'Argentina' : 'Uruguay'}</span>
+              <span className={`pill ${x.etapa === 'no_avanza' ? 'r' : x.etapa === 'comenzo' ? 'g' : 'b'}`}>{et.t}</span>
+              <span className="sub">
+                {x.recruiter} · {d == null ? 'sin fecha de etapa' : d === 0 ? 'hoy' : `${d} días en esta etapa`}
+              </span>
+            </div>
+          </div>
+          <button ref={cerrarRef} className="cerrar" onClick={ctx.cerrarFicha}>Cerrar ✕</button>
+        </div>
+
+        {pedirMotivo || x.etapa !== 'no_avanza' ? (
+          <div className="sec">
+            <h3>{pedirMotivo ? 'Motivo de No avanza' : 'Acciones'}</h3>
+            <div className="fila">
+              <select ref={motivoRef} className="inp" value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label="Motivo de No avanza">
+                <option value="">Motivo de No avanza…</option>
+                {MOTIVOS.map((m) => <option key={m}>{m}</option>)}
+              </select>
+              <button
+                className="btn d-no"
+                onClick={() => {
+                  if (!motivo) {
+                    ctx.toast('Elegí el motivo.');
+                    motivoRef.current?.focus();
+                  } else noAvanza(x, motivo, ctx);
+                }}
+              >
+                No avanza
+              </button>
+              {selectMover}
+            </div>
+            <div className="nota-mail" style={{ marginTop: 6 }}>
+              {et.devol
+                ? 'Desde esta etapa, No avanza manda "Devolución del Proceso Tu Terapia".'
+                : 'Desde esta etapa, No avanza no manda ningún mail.'}
+            </div>
+          </div>
+        ) : (
+          <div className="sec">
+            <h3>No avanza</h3>
+            <div className="fila">
+              <span className="motivo">
+                {x.motivo_no_avanza ?? 'Sin motivo'}
+                {x.salio_en && ` · salió en ${ETAPA[x.salio_en as EtapaK]?.t ?? x.salio_en}`}
+              </span>
+              {selectMover}
+            </div>
+          </div>
+        )}
+
+        {x.etapa === 'entrevista' && (
+          <div className="sec">
+            <h3>
+              Evaluación de la entrevista{' '}
+              <span className={`guardado ${estadoGuardado === 'error' ? 'mal' : ''}`}>
+                {estadoGuardado === 'guardando' ? 'Guardando…' : estadoGuardado === 'ok' ? '✓ Guardado' : estadoGuardado === 'error' ? 'No se guardó' : 'Se guarda sola'}
+              </span>
+            </h3>
+            <div className="fila" style={{ marginBottom: 10 }}>
+              <span className="lbl">Cuándo</span>
+              <input
+                className="inp"
+                type="datetime-local"
+                defaultValue={x.entrevista_at ? aLocal(x.entrevista_at) : ''}
+                onBlur={(e) => {
+                  const v = e.target.value ? new Date(e.target.value).toISOString() : null;
+                  if (v !== x.entrevista_at) guardarCampos(x, { entrevista_at: v }, ctx);
+                }}
+                aria-label="Fecha y hora de la entrevista"
+              />
+            </div>
+            {x.grabacion_url ? (
+              <div className="graba">
+                🎥 <b>Grabación encontrada</b>
+                {x.entrevista_at && ` · ${fecha(x.entrevista_at, true)}`}
+                <a className="btn" href={x.grabacion_url} target="_blank" rel="noopener noreferrer">Ver ↗</a>
+              </div>
+            ) : (
+              <div className="graba no">
+                🎥 La grabación va a aparecer acá sola cuando Meet la guarde (busca por fecha y nombre). Mientras tanto:
+                <input
+                  className="inp"
+                  style={{ flex: 1, minWidth: 180 }}
+                  placeholder="Pegar el link de la grabación"
+                  onBlur={(e) => esLink(e.target.value) && guardarCampos(x, { grabacion_url: e.target.value.trim() }, ctx, 'Grabación guardada.')}
+                  aria-label="Link de la grabación"
+                />
+              </div>
+            )}
+            <div style={{ marginTop: 10 }}>
+              <span className="lbl">Antes de empezar</span>
+              {REQS.map((r, i) => (
+                <div key={r} className="preg">
+                  <span className="q">{r}</span>
+                  <span className="ev">
+                    {(['Cumple', 'No cumple'] as const).map((t, k) => {
+                      const v = k ? 0 : 1;
+                      return (
+                        <button
+                          key={t}
+                          className={ev.requisitos[i] === v ? `on ${k ? 'r' : 'g'}` : ''}
+                          onClick={() => cambiarEv({ ...ev, requisitos: ev.requisitos.map((z, j) => (j === i ? v : z)) })}
+                        >
+                          {t}
+                        </button>
+                      );
+                    })}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <span className="lbl">Preguntas · ★ las que pesan</span>
+              {PREG.map(([q, pesa], i) => (
+                <div key={q} className="preg">
+                  <span className="q">
+                    {i + 1}. {q}
+                    {pesa && <b> ★</b>}
+                  </span>
+                  <span className="ev">
+                    {TXT_Q.map((t, v) => (
+                      <button
+                        key={t}
+                        className={ev.preguntas[i] === v ? `on ${['g', 'y', 'r'][v]}` : ''}
+                        onClick={() => cambiarEv({ ...ev, preguntas: ev.preguntas.map((z, j) => (j === i ? v : z)) })}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </span>
+                  <input
+                    className="inp obs"
+                    placeholder="Observaciones"
+                    aria-label={`Observaciones pregunta ${i + 1}`}
+                    value={ev.observaciones[i] ?? ''}
+                    onChange={(e) => cambiarEv({ ...ev, observaciones: ev.observaciones.map((z, j) => (j === i ? e.target.value : z)) })}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="sugerida">
+              <span className="lbl">Sugerida</span>
+              <span className={`pill ${s.k || 'b'}`}>{s.t}</span>
+              <span className="cuenta">
+                <span className="ok">{cuenta[0]} Bien</span>
+                <span style={{ color: 'var(--am)' }}>{cuenta[1]} A revisar</span>
+                <span className="dif">{cuenta[2]} Mal</span>
+              </span>
+              <span className="lbl" style={{ marginLeft: 'auto' }}>Decisión final</span>
+              <select
+                className="inp"
+                value={ev.decision_final ?? ''}
+                onChange={(e) => decisionFinal(e.target.value as '' | 'avanza' | 'en_duda' | 'no_avanza')}
+                aria-label="Decisión final"
+              >
+                <option value="">—</option>
+                <option value="avanza">Avanza</option>
+                <option value="en_duda">En duda</option>
+                <option value="no_avanza">No avanza</option>
+              </select>
+            </div>
+            <div className="nota-mail" style={{ marginTop: 6 }}>
+              Avanza: sale el situacional. No avanza: pide el motivo y sale la devolución. En duda: no sale ningún mail; queda en Entrevista marcada hasta que lo charlen.
+            </div>
+          </div>
+        )}
+
+        {yaEntrevistada && (
+          <div className="sec">
+            <h3>
+              Entrevista{' '}
+              {entrev?.decision_final && (
+                <span className={`pill ${entrev.decision_final === 'no_avanza' ? 'r' : entrev.decision_final === 'en_duda' ? 'y' : 'g'}`}>
+                  {TXT_DEC[entrev.decision_final]}
+                </span>
+              )}
+            </h3>
+            {evHecha ? (
+              <>
+                <div className="sub">
+                  Hecha con {x.recruiter} · {cuenta[0]} Bien · {cuenta[1]} A revisar · {cuenta[2]} Mal · sugerida: {s.t}
+                </div>
+                <div className="fila" style={{ marginTop: 8 }}>
+                  <button className="btn" onClick={() => setVerEval((v) => !v)}>{verEval ? 'Ocultar evaluación' : 'Ver evaluación completa'}</button>
+                  {x.grabacion_url && <a className="btn" href={x.grabacion_url} target="_blank" rel="noopener noreferrer">Ver grabación ↗</a>}
+                </div>
+                {verEval && (
+                  <div style={{ marginTop: 8 }}>
+                    {REQS.map((r, i) => (
+                      <div key={r} className="preg">
+                        <span className="q">{r}</span>
+                        <span className={ev.requisitos[i] === 0 ? 'dif' : 'sub'}>{ev.requisitos[i] == null ? '—' : ev.requisitos[i] ? 'Cumple' : 'No cumple'}</span>
+                      </div>
+                    ))}
+                    {PREG.map(([q, pesa], i) => (
+                      <div key={q} className="preg">
+                        <span className="q">
+                          {i + 1}. {q}
+                          {pesa && <b> ★</b>}
+                          {ev.observaciones[i] && <div className="sub">{ev.observaciones[i]}</div>}
+                        </span>
+                        <span className={ev.preguntas[i] === 2 ? 'dif' : ev.preguntas[i] === 1 ? '' : 'sub'} style={ev.preguntas[i] === 1 ? { color: 'var(--am)' } : undefined}>
+                          {ev.preguntas[i] == null ? '—' : TXT_Q[ev.preguntas[i]!]}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="sub">No hay evaluación cargada en la Matrix{x.importado ? ' (viene de la planilla)' : ''}.</div>
+            )}
+            <div className="nota-mail" style={{ marginTop: 6 }}>Queda en la ficha en todas las etapas que siguen, también cuando ya comenzó.</div>
+          </div>
+        )}
+
+        {x.etapa === 'tyc' && (
+          <div className="sec">
+            <h3>Términos y condiciones</h3>
+            <div className="preg">
+              <span className="q">
+                T&amp;C enviado <span className="sub">· {x.tyc_enviado_at ? fecha(x.tyc_enviado_at, true) : 'sin fecha'}</span>
+              </span>
+              <span />
+            </div>
+            <div className="preg">
+              <span className="q">
+                Firmó en DocuSign <span className="sub">· después se tilda solo con el aviso de sobre completado</span>
+              </span>
+              <span className="ev">
+                <button className={x.tyc_firmado_at ? 'on g' : ''} onClick={() => tildar(x, 'tyc_firmado_at', ctx)}>
+                  {x.tyc_firmado_at ? `✓ ${fecha(x.tyc_firmado_at)}` : 'Marcar hecho'}
+                </button>
+              </span>
+            </div>
+            <div className="nota-mail" style={{ marginTop: 6 }}>
+              La firma se va a detectar con el aviso de DocuSign que llega a talent@ (va con copia en la plantilla). La comparación de datos
+              (nombre, documento, {x.pais === 'UY' ? 'RUT' : 'CUIT'}, mail) contra Info plataforma se controla a mano por ahora. Los datos bancarios no se traen a la Matrix.
+            </div>
+          </div>
+        )}
+
+        {(x.etapa === 'activar' || x.etapa === 'comenzo') && (
+          <div className="sec">
+            <h3>Activar perfil</h3>
+            {(
+              [
+                ['perfil', 'Perfil activado', x.perfil_activado_at, ' · manda "Comienza la experiencia" y pasa a Comenzó'],
+                ['links', 'Links enviados', x.links_enviados_at, ' · se tilda solo con ese mail'],
+                ['caro', 'WhatsApp agendado (Caro)', x.wpp_caro_at, ' · a mano, sin mail'],
+                ['orne', 'WhatsApp agendado (Orne)', x.wpp_orne_at, ' · a mano, sin mail'],
+              ] as const
+            ).map(([k, t, v, nota]) => (
+              <div key={k} className="preg">
+                <span className="q">
+                  {t} <span className="sub">{nota}</span>
+                </span>
+                <span className="ev">
+                  <button
+                    className={v ? 'on g' : ''}
+                    onClick={() => {
+                      if (k === 'perfil') {
+                        if (x.etapa === 'activar' && !v) perfilActivado(x, ctx);
+                      } else if (k === 'links') ctx.toast('Links enviados se tilda solo cuando sale "Comienza la experiencia".');
+                      else tildar(x, k === 'caro' ? 'wpp_caro_at' : 'wpp_orne_at', ctx);
+                    }}
+                  >
+                    {v ? '✓ Hecho' : 'Marcar hecho'}
+                  </button>
+                </span>
+              </div>
+            ))}
+            <div className="fila" style={{ marginTop: 8 }}>
+              <input
+                className="inp mono"
+                defaultValue={x.telefono ?? ''}
+                placeholder="Teléfono"
+                aria-label="Teléfono"
+                style={{ width: 170 }}
+                onBlur={(e) => e.target.value.trim() !== (x.telefono ?? '') && guardarCampos(x, { telefono: e.target.value.trim() || null }, ctx, 'Teléfono guardado.')}
+              />
+              <button className="btn" disabled={!x.telefono} onClick={() => descargarContacto(x)}>📇 Guardar contacto</button>
+              <span className="nota-mail">
+                Se guarda como &quot;{x.nombre} {x.pais === 'AR' ? '🇦🇷' : '🇺🇾'}&quot;, para reconocerla cuando entre a los grupos. No frena nada: se puede agendar
+                después de activar el perfil.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {x.pais === 'UY' && (
+          <div className="sec">
+            <h3>
+              Unipersonal (DGI){' '}
+              <span className={`pill ${x.dgi_recibido_at ? 'g' : x.dgi_excepcion ? 'y' : 'r'}`}>
+                {x.dgi_recibido_at ? 'Comprobante recibido' : x.dgi_excepcion ? 'Excepción: sin comprobante' : 'Falta el comprobante'}
+              </span>
+            </h3>
+            {x.dgi_recibido_at ? (
+              <div className="fila">
+                <span className="sub">Recibido el {fecha(x.dgi_recibido_at)}</span>
+                {x.dgi_link && esLink(x.dgi_link) && (
+                  <a className="btn" href={x.dgi_link} target="_blank" rel="noopener noreferrer">Ver comprobante ↗</a>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="fila">
+                  <input className="inp" value={dgiLink} onChange={(e) => setDgiLink(e.target.value)} placeholder="Link al comprobante (opcional)" aria-label="Link al comprobante" style={{ flex: 1, minWidth: 180 }} />
+                  <button className="btn d-av" onClick={() => llegoComprobante(x, ctx, dgiLink)}>Llegó el comprobante</button>
+                </div>
+                <div className="nota-mail" style={{ marginTop: 6 }}>
+                  La propuesta de Uruguay lo pide. {x.etapa === 'propuesta' ? `Al marcarlo sale desde ${CASILLA.UY} el mail con el link de agenda de ${x.recruiter}. ` : ''}
+                  Sin comprobante no agenda entrevista. Si hay una excepción, se marca acá y se mueve a mano a &quot;Link de agenda&quot;.
+                </div>
+                <label className="sub fila" style={{ marginTop: 6, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={x.dgi_excepcion} onChange={(e) => guardarCampos(x, { dgi_excepcion: e.target.checked }, ctx)} />
+                  Excepción: sigue sin comprobante
+                </label>
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="sec">
+          <h3>Datos</h3>
+          <div className="fila">
+            <input
+              className="inp"
+              type="email"
+              defaultValue={x.email ?? ''}
+              placeholder="Mail"
+              aria-label="Mail"
+              style={{ flex: 1, minWidth: 200 }}
+              onBlur={(e) => e.target.value.trim() !== (x.email ?? '') && guardarCampos(x, { email: e.target.value.trim() || null }, ctx, 'Mail guardado. Los próximos mails van a esta dirección.')}
+            />
+            {x.etapa !== 'activar' && x.etapa !== 'comenzo' && (
+              <input
+                className="inp mono"
+                defaultValue={x.telefono ?? ''}
+                placeholder="Teléfono"
+                aria-label="Teléfono"
+                style={{ width: 170 }}
+                onBlur={(e) => e.target.value.trim() !== (x.telefono ?? '') && guardarCampos(x, { telefono: e.target.value.trim() || null }, ctx, 'Teléfono guardado.')}
+              />
+            )}
+            <label className="sub fila" style={{ cursor: 'pointer' }}>
+              <input type="checkbox" checked={x.destacado} onChange={(e) => guardarCampos(x, { destacado: e.target.checked }, ctx)} /> ★ Destacada
+            </label>
+          </div>
+        </div>
+
+        <div className="sec">
+          <h3>Mails</h3>
+          {mails.length === 0 ? (
+            <div className="sub">Todavía no se anotó ningún mail.</div>
+          ) : (
+            <ul className="mails">
+              {mails
+                .slice()
+                .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+                .map((m) => (
+                  <li key={m.id}>
+                    <b>{TEXTO_MAIL[m.tipo]}</b> · {fecha(m.created_at, true)} desde {CASILLA[m.pais]}
+                    {m.recruiter && ['propuesta', 'agenda_uy'].includes(m.tipo) && m.pais === 'AR' ? ` con la agenda de ${m.recruiter}` : ''}{' '}
+                    <span className={`pill ${m.estado === 'enviado' ? 'g' : m.estado === 'error' ? 'r' : m.estado === 'pendiente' ? 'y' : 'b'}`} style={{ padding: '0 6px' }}>
+                      {m.estado === 'enviado' ? `enviado ${fecha(m.enviado_at, true)}` : m.estado}
+                    </span>
+                    {m.estado === 'error' && m.error && <div className="dif" style={{ fontWeight: 400 }}>{m.error}</div>}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="sec">
+          <h3>Historial</h3>
+          {movs.length === 0 ? (
+            <div className="sub">{x.importado ? 'Viene de la planilla: no hay fechas de los pasos anteriores.' : 'Sin movimientos.'}</div>
+          ) : (
+            <ul className="mails">
+              {movs
+                .slice()
+                .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+                .map((m) => (
+                  <li key={m.id}>
+                    <span className="mono">{fecha(m.created_at, true)}</span> ·{' '}
+                    <b>
+                      {m.de_etapa ? `${ETAPA[m.de_etapa as EtapaK]?.t ?? m.de_etapa} → ` : ''}
+                      {ETAPA[m.a_etapa as EtapaK]?.t ?? m.a_etapa}
+                    </b>
+                    {m.motivo && ` · ${m.motivo}`} · {m.hecho_por}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="sec">
+          <h3>Postulación</h3>
+          {post ? (
+            <BloquePostulacion p={post} c={cruce} />
+          ) : (
+            <div className="sub">{x.importado ? 'Viene de la planilla Proceso y Contratos: no se pudo unir con una postulación del form.' : 'Sin postulación asociada.'}</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function normalizarEv(e: Entrev | null, id: string): Entrev {
+  const v = VACIA(id);
+  if (!e) return v;
+  const rellenar = <T,>(a: T[] | null | undefined, n: number, x: T) => Array.from({ length: n }, (_, i) => (a?.[i] ?? x) as T);
+  return {
+    ...e,
+    requisitos: rellenar(e.requisitos, 3, null as number | null),
+    preguntas: rellenar(e.preguntas, 10, null as number | null),
+    observaciones: rellenar(e.observaciones, 10, ''),
+  };
+}
+
+const sinFecha = (e: Entrev): Omit<Entrev, 'updated_at'> => {
+  const { updated_at: _u, ...resto } = e;
+  void _u;
+  return resto;
+};
+
+/** ISO → valor de <input type="datetime-local"> en hora local. */
+function aLocal(iso: string): string {
+  const d = new Date(iso);
+  const z = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+
+/** vCard para guardar el contacto en el celu con la bandera del país. */
+function descargarContacto(x: Proc) {
+  const nombre = `${x.nombre} ${x.pais === 'AR' ? '🇦🇷' : '🇺🇾'}`;
+  const vcf = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${nombre}`, `N:;${nombre};;;`, `TEL;TYPE=CELL:${x.telefono ?? ''}`, x.email ? `EMAIL:${x.email}` : '', 'END:VCARD']
+    .filter(Boolean)
+    .join('\r\n');
+  const url = URL.createObjectURL(new Blob([vcf], { type: 'text/vcard;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${x.nombre}.vcf`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

@@ -1,0 +1,133 @@
+# Solapa Reclutamiento: tablero por etapas
+
+Las reglas de la solapa nueva. Se construye contra este documento, no de
+memoria: si una regla cambia, se cambia acá primero.
+
+- Diseño: maqueta v16, https://claude.ai/artifact/Eo8mp8NiRgpeX23pJnjYFv
+- Qué dispara cada botón: doc de Talent "Reclu mails automatizados"
+  (1lQnPUEvH7bF1XiyXYWr4Vqev6RdsaAjKsonJIeseRAM).
+- Textos y código de los mails: doc de Talent
+  "Traspaso_Automatizaciones_Reclutamiento_TuTerapia.md"
+  (1a36Qrpj_2m02UcgHeG5oCgoj0j_pympW6A5maUpPzMo), más la propuesta de Uruguay
+  que sale hoy desde talent@tuterapia.com.uy.
+- Tablas: `supabase/aplicadas/2026-12-09_reclutamiento_tablero.sql`
+  (`reclu_procesos`, `reclu_movimientos`, `reclu_entrevistas`).
+
+Reemplaza entera a la solapa vieja (lista con filtros). De la vieja se
+conservan los datos y la lógica: `postulaciones`, el cruce con quienes ya
+estuvieron (`bajas_historicas`, `perfiles_plataforma`) y los mínimos
+(`lib/reclutamiento.ts`).
+
+## Tres vistas
+
+1. **Para revisar.** Las postulaciones del form de Requisitos que todavía no
+   se decidieron. La Matrix propone avanzar o no según los 5 mínimos y el
+   historial. Botones: **Orne**, **Belu** (avanza y queda como su recruiter)
+   o **No avanza** con motivo de la lista y comentario opcional. Atajos
+   O / B / N, J / K para moverse.
+2. **Proceso por etapas.** El tablero. Filtro por recruiter (Todas / Orne /
+   Belu) y por país.
+3. **Métricas.** Volumen, qué pasó con cada propuesta mes a mes, tiempos,
+   por recruiter y motivos de No avanza.
+
+Arriba de todo, en cualquier vista: **buscador** por nombre, mail o
+teléfono, sin tildes ni mayúsculas. Busca en la bandeja, el tablero y lo
+archivado, y abre la ficha.
+
+## Etapas
+
+| Etapa | Clave | Plazo | Botón para avanzar | Mail al avanzar |
+|---|---|---|---|---|
+| Propuesta enviada | `propuesta` | 7 días | (pasa sola al agendar; UY: "Llegó el comprobante") | UY: "Agendá tu meet" |
+| Link de agenda (solo UY) | `agenda` | 7 días | (pasa sola al agendar) | — |
+| Entrevista | `entrevista` | — | Pasó → situacional | Próximo paso (situacional) |
+| Situacional | `situacional` | próximo día hábil | Avanza | Últimos pasos (2 forms) |
+| Últimos pasos | `ultimos` | 24 h | Enviar T&C (con los 2 forms) | T&C + sobre de DocuSign |
+| Términos y condiciones | `tyc` | 48 h | Activar perfil | — |
+| Activar perfil | `activar` | — | Perfil activado | Comienza la experiencia |
+| Comenzó | `comenzo` | — | — | — |
+| No avanza | `no_avanza` | — | — | Devolución, solo desde Entrevista y Situacional |
+
+- Se avanza de a una etapa. "Mover a mano" en la ficha permite cualquier
+  etapa (excepciones, por ejemplo una UY sin comprobante).
+- **No avanza** desde cualquier etapa, siempre con motivo. Motivos: No
+  contesta, Fuera de plazo, Propuesta económica, Presencia, No se presentó,
+  No cumple requisitos, No pasó la entrevista, Desistió, Otro.
+- Cada cambio de etapa escribe una línea en `reclu_movimientos` (de dónde, a
+  dónde, quién, cuándo). Nunca se borra: de ahí salen los tiempos.
+- **Perfil activado** manda "Comienza la experiencia", tilda Links enviados y
+  pasa sola a Comenzó. Los WhatsApp de Caro y Orne se tildan a mano después.
+- Entrevista: evaluación con 3 requisitos, 10 preguntas (Bien / A revisar /
+  Mal, ★ las que pesan) y decisión final Avanza / En duda / No avanza. Se
+  guarda sola. Sugerida: requisito sin cumplir → revisar; Mal en una ★ o 2
+  Mal → No avanza; 1 Mal o 3 A revisar → En duda; si no, Avanza. En duda no
+  manda nada y queda en Entrevista marcada.
+- Uruguay: la propuesta pide el comprobante DGI de la unipersonal y **no**
+  trae el link de agenda. "Llegó el comprobante" manda "Agendá tu meet" en el
+  mismo hilo y pasa a Link de agenda.
+
+## Colores
+
+- **Rojo:** solo No avanza.
+- **Ámbar con reloj ⏰:** se pasó del plazo. Un solo nivel; el texto dice
+  cuántos días van. El plazo corre solo mientras esperamos a la persona: si
+  ya respondió, no se marca.
+- Ámbar también para "En duda" y "Para mirar" en la bandeja.
+- Verde: hecho.
+- A la persona nunca le llega un recordatorio: el vencido es una alerta solo
+  para nosotras.
+
+## Comenzó y No avanza: 30 días
+
+En el tablero se ven solo los últimos 30 días. Arriba de la columna:
+"últimos 30 días · N en total". Excepción: en Comenzó, si falta un WhatsApp,
+sigue visible (y en ámbar con ⏰ pasados los 30 días) hasta que se agende. Lo
+anterior queda guardado, cuenta en Métricas y aparece en el buscador.
+
+## Mails
+
+- Salen desde talent@ del país de la persona, **en el mismo hilo**. Las
+  excepciones son el sobre de DocuSign y la confirmación de Calendar.
+- Los manda un Apps Script en cada casilla (talent@tuterapia.com.ar y
+  talent@tuterapia.com.uy), adaptado del código de Talent con sus mismos
+  textos y diseño. El encabezado de pasos (Aplicación → Propuesta →
+  Evaluación → Ingreso → Onboarding) no cambia: los dos mails de Uruguay del
+  comprobante van en "Propuesta".
+- **Cola:** la Matrix no manda el mail directo. Anota el mail pendiente y el
+  script de la casilla lo pasa a buscar cada minuto, lo manda y avisa que
+  salió (con el hilo). Si el script se cae, los mails esperan y no se
+  pierden; la ficha muestra cada mail con su estado.
+- **Modo prueba:** mientras esté prendido, todo mail sale a la dirección de
+  prueba y nunca a la persona, aunque se apriete un botón con alguien real.
+  Se apaga solo cuando Caro lo dice.
+- La autenticación de los scripts (`lib/google-script-auth.ts`) acepta
+  @tuterapia.com.uy y @tuterapia.com.ar, y cada casilla solo ve los mails de
+  su país. El script de cada casilla igual tiene que estar habilitado en
+  `cx_planilla_clientes` (se hace el día que se conecta).
+- Fuera de la Matrix sigue la automatización #0 de Talent (mail de
+  Requisitos a quien se registra en la web).
+- Pendiente para después: sacar los Team Leaders de los mails (dejan de
+  existir en enero de 2027). En la propuesta de Argentina se suma el
+  beneficio de descuentos en consultorios (sin nombrar zonas). Las tablas de
+  "primeros tres meses" quedan como están.
+
+## Lo automático
+
+Se conecta de a una pieza. Mientras una no esté conectada, se marca con un
+click desde el mismo lugar donde después aparecerá sola, así la pantalla no
+cambia.
+
+| Qué | Cómo se detecta |
+|---|---|
+| Agendó (Propuesta / Link de agenda → Entrevista) | La reserva en la agenda de Orne o Belu |
+| Grabación de la entrevista | Carpeta "Meet Recordings", por fecha y nombre |
+| Respondió el situacional | Planilla del situacional (hoy no tiene mail: cruza por nombre) |
+| Info plataforma y Especializaciones | Su mail aparece en cada planilla |
+| Firmó T&C | Aviso de sobre completado de DocuSign a talent@ (va con copia) |
+
+## Prueba
+
+Lunes 14/12, en vivo con Caro, Orne y Belu: Caro se postula por el form real
+(una de Argentina y otra de Uruguay, con su mail +prueba) y se sigue de
+punta a punta con el modo prueba prendido. La postulación de prueba se
+borra al final, con OK.
