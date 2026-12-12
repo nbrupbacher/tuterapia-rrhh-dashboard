@@ -123,7 +123,11 @@ export function noAvanza(x: Proc, motivo: string, ctx: Ctx) {
 /** Excepciones: cualquier etapa, sin mails (spec: "Mover a mano"). */
 export function moverAMano(x: Proc, a: EtapaK, ctx: Ctx) {
   return correr(ctx, async (yo) => {
-    const n = await moverEtapa(x, a, yo, { motivo: 'A mano' });
+    // Si vuelve antes de Comenzó, el perfil deja de estar activado: así el botón
+    // "Perfil activado" vuelve a funcionar (y vuelve a mandar Comienza la experiencia).
+    const reabre = x.perfil_activado_at && ['propuesta', 'agenda', 'entrevista', 'situacional', 'ultimos', 'tyc', 'activar'].includes(a);
+    const extra = reabre ? { perfil_activado_at: null, links_enviados_at: null } : undefined;
+    const n = await moverEtapa(x, a, yo, { motivo: 'A mano', extra });
     ctx.setProc(n);
     ctx.toast(`${x.nombre} movida a mano a ${ETAPA[a].t}. No sale ningún mail.`);
     ctx.cerrarFicha();

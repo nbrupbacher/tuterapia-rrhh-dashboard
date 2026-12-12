@@ -263,7 +263,7 @@ export const ETAPAS: Etapa[] = [
   {
     k: 'activar',
     t: 'Activar perfil',
-    que: 'Al tildar Perfil activado sale "Comienza la experiencia", se tilda Links enviados y pasa sola a Comenzó. Los WhatsApp se tildan a mano, después.',
+    que: 'Al tildar Perfil activado sale "Comienza la experiencia" (con los links de los grupos) y pasa sola a Comenzó. Los WhatsApp se tildan a mano en la ficha, después.',
     mail: 'Comienza la experiencia Tu Terapia',
     mailTipo: 'comienza',
     avanzar: 'Perfil activado',
