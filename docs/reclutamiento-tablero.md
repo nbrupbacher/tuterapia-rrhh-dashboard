@@ -55,8 +55,9 @@ archivado, y abre la ficha.
   No cumple requisitos, No pasó la entrevista, Desistió, Otro.
 - Cada cambio de etapa escribe una línea en `reclu_movimientos` (de dónde, a
   dónde, quién, cuándo). Nunca se borra: de ahí salen los tiempos.
-- **Perfil activado** manda "Comienza la experiencia", tilda Links enviados y
-  pasa sola a Comenzó. Los WhatsApp de Caro y Orne se tildan a mano después.
+- **Perfil activado** manda "Comienza la experiencia" (lleva los links de los
+  grupos) y pasa sola a Comenzó. Los WhatsApp de Caro y Orne se tildan a mano
+  después, en la ficha: la tarjeta de Activar perfil solo tiene el botón.
 - Entrevista: evaluación con 3 requisitos, 10 preguntas (Bien / A revisar /
   Mal, ★ las que pesan) y decisión final Avanza / En duda / No avanza. Se
   guarda sola. Sugerida: requisito sin cumplir → revisar; Mal en una ★ o 2
