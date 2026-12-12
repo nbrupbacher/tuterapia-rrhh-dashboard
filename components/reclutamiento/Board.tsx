@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { PaisFilter } from '@/lib/types';
-import { avanzar, llegoComprobante, siguienteEtapa, tildar } from './acciones';
+import { avanzar, llegoComprobante, moverAMano, siguienteEtapa, tildar } from './acciones';
 import {
   ARCHIVO,
   ETAPA,
@@ -27,6 +27,7 @@ import { AvisoRespuesta } from './Respuestas';
 import { AvisoCancelacion, Reprog } from './Citas';
 
 const FINALES: EtapaK[] = ['comenzo', 'no_avanza'];
+const orden = (k: EtapaK) => ETAPAS.findIndex((e) => e.k === k);
 
 export function Board({ procs, pais, entrevs, resps, citas, ctx }: { procs: Proc[]; pais: PaisFilter; entrevs: Entrev[]; resps: RespRow[]; citas: CitaRow[]; ctx: Ctx }) {
   const [rec, setRec] = useState<'T' | string>('T');
@@ -50,7 +51,11 @@ export function Board({ procs, pais, entrevs, resps, citas, ctx }: { procs: Proc
     if (destino === 'no_avanza') return ctx.abrirFicha(x.id, true);
     const sig = x.etapa === 'propuesta' && x.pais === 'AR' ? 'entrevista' : siguienteEtapa(x.etapa);
     if (destino === sig || (['propuesta', 'agenda'].includes(x.etapa) && destino === 'entrevista')) avanzar(x, ctx);
-    else ctx.toast(`Se avanza de a una etapa: ${ETAPA[x.etapa].t} → ${sig ? ETAPA[sig].t : '—'}. Para excepciones: "Mover a mano" en la ficha.`);
+    // Para atrás se puede, para corregir un error (por ejemplo un perfil mal
+    // activado): sin mail, con confirmación, y queda en el historial como "A mano".
+    else if (orden(destino) < orden(x.etapa)) {
+      if (window.confirm(`¿Volver a ${x.nombre} a "${ETAPA[destino].t}"? No sale ningún mail.`)) moverAMano(x, destino, ctx);
+    } else ctx.toast(`Se avanza de a una etapa: ${ETAPA[x.etapa].t} → ${sig ? ETAPA[sig].t : '—'}. Para excepciones: "Mover a mano" en la ficha.`);
   }
 
   return (
@@ -285,7 +290,8 @@ function Tarjeta({
       : ['entrevista', 'situacional'].includes(x.etapa) && faltaDgi(x)
         ? 'Falta el comprobante DGI'
         : null;
-  const arrastrable = !FINALES.includes(x.etapa);
+  // Comenzó se puede arrastrar para volver atrás; No avanza se saca desde la ficha.
+  const arrastrable = x.etapa !== 'no_avanza';
 
   return (
     <div
