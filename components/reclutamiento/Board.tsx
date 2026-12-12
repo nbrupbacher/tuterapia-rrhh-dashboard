@@ -257,15 +257,8 @@ function Tarjeta({
         </Check>
       </div>
     );
-  } else if (x.etapa === 'activar') {
-    extra = (
-      <div className="check">
-        <Check on={x.perfil_activado_at}>Perfil activado</Check>
-        <Check on={x.links_enviados_at}>Links enviados</Check>
-        <Check on={x.wpp_caro_at} onClick={() => tildar(x, 'wpp_caro_at', ctx)} title="A mano, sin mail">WhatsApp agendado (Caro)</Check>
-        <Check on={x.wpp_orne_at} onClick={() => tildar(x, 'wpp_orne_at', ctx)} title="A mano, sin mail">WhatsApp agendado (Orne)</Check>
-      </div>
-    );
+    // Activar perfil: la tarjeta solo lleva el botón. Los links de los grupos van
+    // en el mail de "Comienza la experiencia" y los WhatsApp se tildan en la ficha.
   } else if (x.etapa === 'comenzo' && faltaWpp(x)) {
     const f = [!x.wpp_caro_at && 'Caro', !x.wpp_orne_at && 'Orne'].filter(Boolean).join(' y ');
     extra = venc ? (

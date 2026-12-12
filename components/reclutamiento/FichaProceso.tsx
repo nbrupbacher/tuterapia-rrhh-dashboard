@@ -438,8 +438,7 @@ export function FichaProceso({
             <h3>Activar perfil</h3>
             {(
               [
-                ['perfil', 'Perfil activado', x.perfil_activado_at, ' · manda "Comienza la experiencia" y pasa a Comenzó'],
-                ['links', 'Links enviados', x.links_enviados_at, ' · se tilda solo con ese mail'],
+                ['perfil', 'Perfil activado', x.perfil_activado_at, ' · manda "Comienza la experiencia" (con los links de los grupos) y pasa a Comenzó'],
                 ['caro', 'WhatsApp agendado (Caro)', x.wpp_caro_at, ' · a mano, sin mail'],
                 ['orne', 'WhatsApp agendado (Orne)', x.wpp_orne_at, ' · a mano, sin mail'],
               ] as const
@@ -454,8 +453,7 @@ export function FichaProceso({
                     onClick={() => {
                       if (k === 'perfil') {
                         if (x.etapa === 'activar' && !v) perfilActivado(x, ctx);
-                      } else if (k === 'links') ctx.toast('Links enviados se tilda solo cuando sale "Comienza la experiencia".');
-                      else tildar(x, k === 'caro' ? 'wpp_caro_at' : 'wpp_orne_at', ctx);
+                      } else tildar(x, k === 'caro' ? 'wpp_caro_at' : 'wpp_orne_at', ctx);
                     }}
                   >
                     {v ? '✓ Hecho' : 'Marcar hecho'}
