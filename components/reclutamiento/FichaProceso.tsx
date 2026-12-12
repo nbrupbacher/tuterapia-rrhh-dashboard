@@ -147,6 +147,17 @@ export function FichaProceso({
     ['situacional', 'ultimos', 'tyc', 'activar', 'comenzo'].includes(x.etapa) ||
     (x.etapa === 'no_avanza' && ['entrevista', 'situacional', 'ultimos', 'tyc', 'activar'].includes(x.salio_en ?? ''));
 
+  // Todo lo que la persona mandó, en una fila: grabación y las respuestas a los
+  // formularios (cada link abre su fila en la planilla de respuestas).
+  const links = (
+    <>
+      {x.grabacion_url && <a className="btn" href={x.grabacion_url} target="_blank" rel="noopener noreferrer">Ver grabación ↗</a>}
+      {x.situacional_url && <a className="btn" href={x.situacional_url} target="_blank" rel="noopener noreferrer">Ver situacional ↗</a>}
+      {x.info_plataforma_url && <a className="btn" href={x.info_plataforma_url} target="_blank" rel="noopener noreferrer">Ver Info plataforma ↗</a>}
+      {x.especializaciones_url && <a className="btn" href={x.especializaciones_url} target="_blank" rel="noopener noreferrer">Ver Especializaciones ↗</a>}
+    </>
+  );
+
   const moverOpc = ETAPAS.filter((e) => e.k !== 'no_avanza' && e.k !== x.etapa && !(e.soloUY && x.pais !== 'UY'));
   const selectMover = (
     <select
@@ -359,8 +370,7 @@ export function FichaProceso({
                 </div>
                 <div className="fila" style={{ marginTop: 8 }}>
                   <button className="btn" onClick={() => setVerEval((v) => !v)}>{verEval ? 'Ocultar evaluación' : 'Ver evaluación completa'}</button>
-                  {x.grabacion_url && <a className="btn" href={x.grabacion_url} target="_blank" rel="noopener noreferrer">Ver grabación ↗</a>}
-                  {x.situacional_url && <a className="btn" href={x.situacional_url} target="_blank" rel="noopener noreferrer">Ver situacional ↗</a>}
+                  {links}
                 </div>
                 {verEval && (
                   <div style={{ marginTop: 8 }}>
@@ -386,43 +396,14 @@ export function FichaProceso({
                 )}
               </>
             ) : (
-              <div className="sub">No hay evaluación cargada en la Matrix{x.importado ? ' (viene de la planilla)' : ''}.</div>
+              <>
+                <div className="sub">No hay evaluación cargada en la Matrix{x.importado ? ' (viene de la planilla)' : ''}.</div>
+                {(x.grabacion_url || x.situacional_url || x.info_plataforma_url || x.especializaciones_url) && (
+                  <div className="fila" style={{ marginTop: 8 }}>{links}</div>
+                )}
+              </>
             )}
             <div className="nota-mail" style={{ marginTop: 6 }}>Queda en la ficha en todas las etapas que siguen, también cuando ya comenzó.</div>
-          </div>
-        )}
-
-        {(['ultimos', 'tyc', 'activar', 'comenzo'].includes(x.etapa) ||
-          (x.etapa === 'no_avanza' && ['ultimos', 'tyc', 'activar'].includes(x.salio_en ?? ''))) && (
-          <div className="sec">
-            <h3>Formularios de Últimos pasos</h3>
-            {(
-              [
-                ['info_plataforma_at', 'info_plataforma_url', 'Info plataforma'],
-                ['especializaciones_at', 'especializaciones_url', 'Especializaciones'],
-              ] as const
-            ).map(([k, u, t]) => (
-              <div key={k} className="preg">
-                <span className="q">
-                  {t} <span className="sub">· {x[k] ? `respondió ${fecha(x[k]!, true)}` : 'todavía no respondió'}</span>
-                </span>
-                <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  {x[u] && (
-                    <a className="btn" href={x[u]!} target="_blank" rel="noopener noreferrer">
-                      Ver respuesta ↗
-                    </a>
-                  )}
-                  <span className="ev">
-                    <button className={x[k] ? 'on g' : ''} onClick={() => tildar(x, k, ctx)}>
-                      {x[k] ? '✓ Hecho' : 'Marcar hecho'}
-                    </button>
-                  </span>
-                </span>
-              </div>
-            ))}
-            <div className="nota-mail" style={{ marginTop: 6 }}>
-              Se tildan solos con la respuesta. &quot;Ver respuesta&quot; abre la planilla en la fila de la persona: no ordenes esas planillas. Los datos bancarios no se traen a la Matrix.
-            </div>
           </div>
         )}
 
