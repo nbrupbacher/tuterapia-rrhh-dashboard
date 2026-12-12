@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Respuestas de los formularios del proceso (docs/reclutamiento-tablero.md, "Lo automático").
- *   POST {form, respuestas:[{email, nombre, enviado_at}]}
+ *   POST {form, respuestas:[{email, nombre, enviado_at, fila?, planilla?, gid?}]}
  *
  * Cada formulario lo avisa el script de la cuenta que lo puede leer. Del
  * formulario solo llegan mail, nombre y hora, para encontrar a la persona; no
@@ -18,13 +18,13 @@ export const dynamic = 'force-dynamic';
  */
 
 const FORMS = {
-  situacional: { cuenta: 'talent@tuterapia.com.ar', col: 'situacional_at', etapas: ['entrevista', 'situacional'], firma: 'Formulario situacional' },
-  info_plataforma: { cuenta: 'talent@tuterapia.com.uy', col: 'info_plataforma_at', etapas: ['situacional', 'ultimos', 'tyc'], firma: 'Formulario Info Plataforma' },
-  especializaciones: { cuenta: 'talent@tuterapia.com.uy', col: 'especializaciones_at', etapas: ['situacional', 'ultimos', 'tyc'], firma: 'Formulario Especializaciones' },
+  situacional: { cuenta: 'talent@tuterapia.com.ar', col: 'situacional_at', colUrl: 'situacional_url', etapas: ['entrevista', 'situacional'], firma: 'Formulario situacional' },
+  info_plataforma: { cuenta: 'talent@tuterapia.com.uy', col: 'info_plataforma_at', colUrl: 'info_plataforma_url', etapas: ['situacional', 'ultimos', 'tyc'], firma: 'Formulario Info Plataforma' },
+  especializaciones: { cuenta: 'talent@tuterapia.com.uy', col: 'especializaciones_at', colUrl: 'especializaciones_url', etapas: ['situacional', 'ultimos', 'tyc'], firma: 'Formulario Especializaciones' },
 } as const;
 type FormK = keyof typeof FORMS;
 
-type Resp = { email?: string; nombre?: string; enviado_at?: string; fila?: number };
+type Resp = { email?: string; nombre?: string; enviado_at?: string; fila?: number; planilla?: string; gid?: number };
 
 // Situacional: link a la fila de la persona en la planilla de respuestas. El
 // link a la respuesta en el formulario (#response=) no sirve: Forms lo ignora
@@ -32,12 +32,19 @@ type Resp = { email?: string; nombre?: string; enviado_at?: string; fila?: numbe
 // las respuestas; vale mientras nadie ordene la planilla.
 const PLANILLA_SITUACIONAL = '1lS82S1-HFw-kOxsA6vmufypaGa7Y2izeGNC3_NLhnvY';
 const HOJA_SITUACIONAL = 1960736408;
-function urlSituacional(fila: number | undefined): string | null {
-  return Number.isInteger(fila) && fila! >= 2 && fila! <= 100000
-    ? `https://docs.google.com/spreadsheets/d/${PLANILLA_SITUACIONAL}/edit#gid=${HOJA_SITUACIONAL}&range=${fila}:${fila}`
-    : null;
+function urlFila(planilla: unknown, gid: unknown, fila: unknown): string | null {
+  // Se arma acá, no se acepta una URL del script: solo puede apuntar a una fila de una planilla de Google.
+  if (typeof planilla !== 'string' || !/^[A-Za-z0-9_-]{20,80}$/.test(planilla)) return null;
+  if (!Number.isInteger(gid) || (gid as number) < 0) return null;
+  if (!Number.isInteger(fila) || (fila as number) < 2 || (fila as number) > 100000) return null;
+  return `https://docs.google.com/spreadsheets/d/${planilla}/edit#gid=${gid}&range=${fila}:${fila}`;
 }
-type Proc = { id: string; etapa: string; email: string | null; nombre: string; hecho: string | null; situacional_url?: string | null };
+// Info Plataforma y Especializaciones: el script de talent@.uy manda la planilla
+// y la fila (la busca por la hora de la respuesta, así que no depende del orden).
+function urlDe(k: FormK, r: Resp): string | null {
+  return k === 'situacional' ? urlFila(PLANILLA_SITUACIONAL, HOJA_SITUACIONAL, r.fila) : urlFila(r.planilla, r.gid, r.fila);
+}
+type Proc = { id: string; etapa: string; email: string | null; nombre: string; hecho: string | null; url: string | null };
 
 function admin() {
   // Adentro del handler: CI compila sin la service key.
@@ -90,7 +97,7 @@ export async function POST(request: Request) {
   const respuestas = body.respuestas as Resp[];
   if (!respuestas.length) return NextResponse.json({ marcadas: 0, sin_persona: 0 });
 
-  const { data: procs, error } = await sb.from('reclu_procesos').select(`id,etapa,email,nombre,hecho:${F.col}${k === 'situacional' ? ',situacional_url' : ''}`).in('etapa', F.etapas as unknown as string[]);
+  const { data: procs, error } = await sb.from('reclu_procesos').select(`id,etapa,email,nombre,hecho:${F.col},url:${F.colUrl}`).in('etapa', F.etapas as unknown as string[]);
   if (error) return errorJson(`Supabase: ${error.message}`, 500);
 
   let marcadas = 0;
@@ -101,20 +108,20 @@ export async function POST(request: Request) {
       sin_persona++;
       continue;
     }
-    const url = k === 'situacional' ? urlSituacional(r.fila) : null;
+    const url = urlDe(k, r);
     if (p.hecho) {
       // Ya estaba tildado (a mano o antes del link): se completa o corrige solo el link.
-      if (url && p.situacional_url !== url) {
-        const { error: e1 } = await sb.from('reclu_procesos').update({ situacional_url: url }).eq('id', p.id);
+      if (url && p.url !== url) {
+        const { error: e1 } = await sb.from('reclu_procesos').update({ [F.colUrl]: url }).eq('id', p.id);
         if (e1) return errorJson(`Supabase: ${e1.message}`, 500);
-        p.situacional_url = url;
+        p.url = url;
       }
       continue; // la primera respuesta manda
     }
     const cuando = r.enviado_at && !Number.isNaN(Date.parse(r.enviado_at)) ? new Date(r.enviado_at).toISOString() : new Date().toISOString();
     const { error: e2 } = await sb
       .from('reclu_procesos')
-      .update({ [F.col]: cuando, actualizado_por: F.firma, ...(url ? { situacional_url: url } : {}) })
+      .update({ [F.col]: cuando, actualizado_por: F.firma, ...(url ? { [F.colUrl]: url } : {}) })
       .eq('id', p.id)
       .is(F.col, null);
     if (e2) return errorJson(`Supabase: ${e2.message}`, 500);
