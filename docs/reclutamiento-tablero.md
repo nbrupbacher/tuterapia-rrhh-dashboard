@@ -48,8 +48,11 @@ archivado, y abre la ficha.
 | Comenzó | `comenzo` | — | — | — |
 | No avanza | `no_avanza` | — | — | Devolución, solo desde Entrevista y Situacional |
 
-- Se avanza de a una etapa. "Mover a mano" en la ficha permite cualquier
-  etapa (excepciones, por ejemplo una UY sin comprobante).
+- Se avanza de a una etapa. Para atrás se puede arrastrar a cualquier etapa
+  anterior (también desde Comenzó), con confirmación y sin mail, para corregir
+  errores; si vuelve antes de Comenzó se destilda Perfil activado. "Mover a
+  mano" en la ficha permite cualquier etapa (excepciones, por ejemplo una UY
+  sin comprobante).
 - **No avanza** desde cualquier etapa, siempre con motivo. Motivos: No
   contesta, Fuera de plazo, Propuesta económica, Presencia, No se presentó,
   No cumple requisitos, No pasó la entrevista, Desistió, Otro.
