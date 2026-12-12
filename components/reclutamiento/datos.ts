@@ -53,6 +53,9 @@ export type Proc = {
   situacional_url?: string | null;
   info_plataforma_at: string | null;
   especializaciones_at: string | null;
+  // Fila de la respuesta en la planilla de cada formulario: la pone el script de talent@.uy.
+  info_plataforma_url?: string | null;
+  especializaciones_url?: string | null;
   tyc_enviado_at: string | null;
   tyc_firmado_at: string | null;
   dgi_recibido_at: string | null;

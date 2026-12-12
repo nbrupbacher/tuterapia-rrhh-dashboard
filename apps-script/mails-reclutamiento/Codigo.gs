@@ -69,10 +69,45 @@ const FORMULARIOS = [
   { form: 'especializaciones', planilla: '1uNF6zqxYbrTgqn3cq9T-8etAzWujMqSO6YPQRyxgBN4', hoja: 'Respuestas de formulario 1' },
 ];
 
-// [{email, nombre, enviado_at}] de las respuestas posteriores a `desde`.
+// Hoja de respuestas vinculada al formulario, para el link "Ver respuesta".
+// Si no tiene planilla o no se puede abrir, las respuestas van sin link.
+function hojaDeRespuestas(form) {
+  try {
+    if (form.getDestinationType() !== FormApp.DestinationType.SPREADSHEET) return null;
+    const ss = SpreadsheetApp.openById(form.getDestinationId());
+    // getFormUrl puede venir con el id de edición o con el publicado (/d/e/...):
+    // se acepta cualquiera de los dos, y si hay una sola hoja de formulario, esa.
+    const ids = [form.getId(), (form.getPublishedUrl().match(/\/d\/e\/([^/]+)/) || [])[1]].filter(Boolean);
+    const deForm = ss.getSheets().filter(h => h.getFormUrl());
+    const hoja = deForm.find(h => ids.some(id => h.getFormUrl().indexOf(id) >= 0)) || (deForm.length === 1 ? deForm[0] : null);
+    return hoja ? { planilla: ss.getId(), hoja: hoja } : null;
+  } catch (e) {
+    Logger.log('Sin planilla de respuestas para "' + form.getTitle() + '": ' + e);
+    return null;
+  }
+}
+
+// Fila de cada hora (al segundo) en la columna de marca temporal. Se busca por
+// hora y no por orden: si alguien borró respuestas del formulario, el orden ya
+// no coincide con la planilla.
+function filasPorHora(hoja) {
+  const n = hoja.getLastRow() - 1;
+  const filas = {};
+  if (n < 1) return filas;
+  hoja.getRange(2, 1, n, 1).getValues().forEach((v, i) => {
+    if (v[0] instanceof Date) filas[Math.floor(v[0].getTime() / 1000)] = i + 2;
+  });
+  return filas;
+}
+
+// [{email, nombre, enviado_at, planilla?, gid?, fila?}] de las respuestas posteriores a `desde`.
 function respuestasDesde(f, desde) {
   if (f.id) {
-    return FormApp.openById(f.id).getResponses(desde).map(r => {
+    const form = FormApp.openById(f.id);
+    const resps = form.getResponses(desde);
+    const destino = resps.length ? hojaDeRespuestas(form) : null;
+    const filas = destino ? filasPorHora(destino.hoja) : {};
+    return resps.map(r => {
       let email = r.getRespondentEmail() || '';
       let nombre = '';
       r.getItemResponses().forEach(i => {
@@ -80,7 +115,14 @@ function respuestasDesde(f, desde) {
         if (!email && /e-?mail|correo/i.test(t)) email = String(i.getResponse() || '').trim();
         else if (!nombre && /nombre/i.test(t)) nombre = String(i.getResponse() || '').trim();
       });
-      return { email: email, nombre: nombre, enviado_at: r.getTimestamp().toISOString() };
+      const item = { email: email, nombre: nombre, enviado_at: r.getTimestamp().toISOString() };
+      const fila = filas[Math.floor(r.getTimestamp().getTime() / 1000)];
+      if (destino && fila) {
+        item.planilla = destino.planilla;
+        item.gid = destino.hoja.getSheetId();
+        item.fila = fila;
+      }
+      return item;
     });
   }
   const hoja = SpreadsheetApp.openById(f.planilla).getSheetByName(f.hoja);
@@ -93,9 +135,10 @@ function respuestasDesde(f, desde) {
   const leer = c => (c ? hoja.getRange(2, c, n, 1).getValues().map(x => x[0]) : []);
   const horas = leer(cHora), nombres = leer(cNombre), mails = leer(cMail);
   const lista = [];
+  const gid = hoja.getSheetId();
   horas.forEach((h, i) => {
     if (!(h instanceof Date) || h <= desde) return;
-    lista.push({ email: String(mails[i] || '').trim(), nombre: String(nombres[i] || '').trim(), enviado_at: h.toISOString() });
+    lista.push({ email: String(mails[i] || '').trim(), nombre: String(nombres[i] || '').trim(), enviado_at: h.toISOString(), planilla: f.planilla, gid: gid, fila: i + 2 });
   });
   return lista;
 }
@@ -342,7 +385,9 @@ function revisarFormularios(props) {
   props.setProperty('formulariosUltimaVuelta', String(Date.now()));
 
   FORMULARIOS.forEach(f => {
-    const clave = 'formDesde_' + (f.id || f.planilla);
+    // formDesde2_: con el link a la fila. El cambio de nombre hace que la primera
+    // vuelta reenvíe las dos semanas y complete el link de las ya tildadas.
+    const clave = 'formDesde2_' + (f.id || f.planilla);
     // La primera vez mira dos semanas para atrás.
     const desde = new Date(Number(props.getProperty(clave) || (Date.now() - 14 * 86400000)));
     const hasta = Date.now();
@@ -359,7 +404,8 @@ function revisarFormularios(props) {
 // Para probar a mano desde el editor (y aceptar el permiso de formularios).
 function chequearFormularios() {
   FORMULARIOS.forEach(f => {
-    Logger.log(f.form + ': "' + tituloFormulario(f) + '", ' + respuestasDesde(f, new Date(0)).length + ' respuestas.');
+    const lista = respuestasDesde(f, new Date(0));
+    Logger.log(f.form + ': "' + tituloFormulario(f) + '", ' + lista.length + ' respuestas, ' + lista.filter(r => r.fila).length + ' con fila en la planilla.');
   });
   Logger.log('Matrix OK: ' + JSON.stringify(pedir(API_FORMULARIOS, { form: 'info_plataforma', respuestas: [] })));
 }

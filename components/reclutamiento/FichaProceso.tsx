@@ -392,6 +392,40 @@ export function FichaProceso({
           </div>
         )}
 
+        {(['ultimos', 'tyc', 'activar', 'comenzo'].includes(x.etapa) ||
+          (x.etapa === 'no_avanza' && ['ultimos', 'tyc', 'activar'].includes(x.salio_en ?? ''))) && (
+          <div className="sec">
+            <h3>Formularios de Últimos pasos</h3>
+            {(
+              [
+                ['info_plataforma_at', 'info_plataforma_url', 'Info plataforma'],
+                ['especializaciones_at', 'especializaciones_url', 'Especializaciones'],
+              ] as const
+            ).map(([k, u, t]) => (
+              <div key={k} className="preg">
+                <span className="q">
+                  {t} <span className="sub">· {x[k] ? `respondió ${fecha(x[k]!, true)}` : 'todavía no respondió'}</span>
+                </span>
+                <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  {x[u] && (
+                    <a className="btn" href={x[u]!} target="_blank" rel="noopener noreferrer">
+                      Ver respuesta ↗
+                    </a>
+                  )}
+                  <span className="ev">
+                    <button className={x[k] ? 'on g' : ''} onClick={() => tildar(x, k, ctx)}>
+                      {x[k] ? '✓ Hecho' : 'Marcar hecho'}
+                    </button>
+                  </span>
+                </span>
+              </div>
+            ))}
+            <div className="nota-mail" style={{ marginTop: 6 }}>
+              Se tildan solos con la respuesta. &quot;Ver respuesta&quot; abre la planilla en la fila de la persona: no ordenes esas planillas. Los datos bancarios no se traen a la Matrix.
+            </div>
+          </div>
+        )}
+
         {x.etapa === 'tyc' && (
           <div className="sec">
             <h3>Términos y condiciones</h3>

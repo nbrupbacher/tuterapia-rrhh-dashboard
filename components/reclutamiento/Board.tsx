@@ -246,7 +246,9 @@ function Tarjeta({
     extra = (
       <div className="check">
         <Check on={x.info_plataforma_at} onClick={() => tildar(x, 'info_plataforma_at', ctx)}>Info plataforma</Check>
+        {x.info_plataforma_url && <a className="lnk" href={x.info_plataforma_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Ver Info plataforma ↗</a>}
         <Check on={x.especializaciones_at} onClick={() => tildar(x, 'especializaciones_at', ctx)}>Especializaciones</Check>
+        {x.especializaciones_url && <a className="lnk" href={x.especializaciones_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Ver Especializaciones ↗</a>}
       </div>
     );
   } else if (x.etapa === 'tyc') {
