@@ -109,7 +109,8 @@ export async function POST(request: Request) {
   const control = {
     msg,
     leida: leida.ok,
-    error: leida.ok ? null : leida.error,
+    // Con strict apagado TS no achica la unión por `ok`: se pregunta por la clave.
+    error: 'error' in leida ? leida.error : null,
     items,
     revisado_at: new Date().toISOString(),
   };
