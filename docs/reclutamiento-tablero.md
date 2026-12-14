@@ -31,6 +31,12 @@ estuvieron (`bajas_historicas`, `perfiles_plataforma`) y los mínimos
    antes del tablero (11/12/2026), ya pasó por la planilla Proceso y
    Contratos. Solo con coincidencia por mail. Quien vuelve a postularse
    después de haber entrado sigue en Para revisar.
+   **Consultas** (tarjeta ámbar): cuando un perfil les da duda, "Que la mire
+   Belu / Orne" lo saca de Para revisar y lo deja acá con "⚑ Para Belu" y el
+   comentario como nota (`reclu_consultas`, una por postulación). Se pasan
+   perfiles de los dos países. La otra decide como siempre y la consulta deja
+   de contar sola; "Sacar de Consultas" la devuelve a Para revisar. No tiene
+   filtro de período: una consulta vieja no se pierde.
 2. **Proceso por etapas.** El tablero. Filtro por recruiter (Todas / Orne /
    Belu) y por país.
 3. **Métricas.** Volumen, qué pasó con cada propuesta mes a mes, tiempos,

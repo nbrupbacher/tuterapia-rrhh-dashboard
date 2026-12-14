@@ -3,10 +3,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Cruce, DecisionRow, Postulacion } from '@/lib/reclutamiento';
 import { BloquePostulacion } from './BloquePostulacion';
-import { CASILLA, MOTIVOS, RECRUITERS, avanzarPostulacion, fecha, noAvanzaPostulacion, propuesta, resultado, type Proc } from './datos';
+import {
+  CASILLA,
+  MOTIVOS,
+  RECRUITERS,
+  avanzarPostulacion,
+  fecha,
+  noAvanzaPostulacion,
+  pasarConsulta,
+  propuesta,
+  quitarConsulta,
+  resultado,
+  type ConsultaRow,
+  type Proc,
+} from './datos';
 import type { Ctx } from './Tablero';
 
-type Filtro = 'todas' | 'g' | 'r' | 'res';
+type Filtro = 'todas' | 'g' | 'r' | 'con' | 'res';
 type Periodo = '30' | '90' | 'T';
 
 /**
@@ -19,6 +32,8 @@ export function Bandeja({
   posts,
   cruces,
   decision,
+  consultas,
+  setConsulta,
   actual,
   setActual,
   activo,
@@ -27,6 +42,8 @@ export function Bandeja({
   posts: Postulacion[];
   cruces: Map<string, Cruce>;
   decision: (id: string) => DecisionRow | null;
+  consultas: Map<string, ConsultaRow>;
+  setConsulta: (postulacionId: string, c: ConsultaRow | null) => void;
   actual: string | null;
   setActual: (id: string | null) => void;
   activo: boolean;
@@ -55,7 +72,17 @@ export function Bandeja({
     }
     return m;
   }, [enPeriodo, cruces, decision]);
-  const pendientes = useMemo(() => enPeriodo.filter((p) => !decision(p.id) && !resultados.has(p.id)), [enPeriodo, decision, resultados]);
+  // "Que la mire Belu / Orne": mientras no se decida sale de Para revisar y va
+  // a Consultas. Sin filtro de período: una consulta vieja no se tiene que perder.
+  const consulta = (id: string) => (!decision(id) ? consultas.get(id) ?? null : null);
+  const enConsulta = useMemo(
+    () => posts.filter((p) => !decision(p.id) && consultas.has(p.id) && !(cruces.get(p.id) && resultado(p, cruces.get(p.id)!))),
+    [posts, decision, consultas, cruces],
+  );
+  const pendientes = useMemo(
+    () => enPeriodo.filter((p) => !decision(p.id) && !resultados.has(p.id) && !consultas.has(p.id)),
+    [enPeriodo, decision, resultados, consultas],
+  );
   const prop = useMemo(() => {
     const m = new Map<string, ReturnType<typeof propuesta>>();
     for (const p of enPeriodo) {
@@ -69,12 +96,17 @@ export function Bandeja({
     () =>
       filtro === 'res'
         ? enPeriodo.filter((p) => resultados.has(p.id))
-        : enPeriodo.filter(
-            (p) => ((!decision(p.id) && !resultados.has(p.id)) || hechas.has(p.id)) && (filtro === 'todas' || prop.get(p.id)?.k === filtro),
-          ),
-    [enPeriodo, decision, hechas, filtro, prop, resultados],
+        : filtro === 'con'
+          ? [...enConsulta, ...posts.filter((p) => hechas.has(p.id) && !enConsulta.includes(p) && consultas.has(p.id))]
+          : enPeriodo.filter(
+              (p) =>
+                ((!decision(p.id) && !resultados.has(p.id) && !consultas.has(p.id)) || hechas.has(p.id)) &&
+                (filtro === 'todas' || prop.get(p.id)?.k === filtro),
+            ),
+    [enPeriodo, posts, decision, hechas, filtro, prop, resultados, consultas, enConsulta],
   );
-  const sinDecidir = (id: string) => !decision(id) && !resultados.has(id);
+  // En Consultas, las consultadas son las que faltan; en las demás, las que no tienen consulta.
+  const sinDecidir = (id: string) => !decision(id) && !resultados.has(id) && (filtro === 'con') === consultas.has(id);
 
   function siguiente(dir: 1 | -1, desdeId = actual) {
     const l = cola.filter((p) => sinDecidir(p.id) || p.id === desdeId);
@@ -112,6 +144,38 @@ export function Bandeja({
   // una postulación fuera del período elegido (pasó: se veía "Propone:
   // avanza" en alguien que ya había entrado y se había ido).
   const res = p && c && !d ? resultado(p, c) : null;
+
+  const cons = p ? consulta(p.id) : null;
+
+  async function consultar(para: string) {
+    if (!p || d || res || guardando) return;
+    if (!ctx.userEmail) return ctx.toast('No se sabe quién está usando el dashboard: volvé a entrar.', true);
+    setGuardando(true);
+    const id = p.id;
+    try {
+      setConsulta(id, await pasarConsulta(id, para, comentario, ctx.userEmail));
+      ctx.toast(`${p.nombre}: queda en Consultas para que la mire ${para}.`);
+      siguiente(1, id);
+    } catch (e) {
+      ctx.fallo(e);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function sacarConsulta() {
+    if (!p || guardando) return;
+    setGuardando(true);
+    try {
+      await quitarConsulta(p.id);
+      setConsulta(p.id, null);
+      ctx.toast(`${p.nombre}: vuelve a Para revisar.`);
+    } catch (e) {
+      ctx.fallo(e);
+    } finally {
+      setGuardando(false);
+    }
+  }
 
   async function decidir(dec: 'avanza' | 'no_avanza', rec?: string) {
     if (!p || !c || d || res || guardando) return;
@@ -175,6 +239,7 @@ export function Bandeja({
     ['todas', 'Para revisar', pendientes.length, ''],
     ['g', 'Propone avanzar', n('g'), 'g'],
     ['r', 'Propone no avanzar', n('r'), 'r'],
+    ['con', 'Consultas', enConsulta.length, 'y'],
     ['res', 'Ya resueltas', resultados.size, 'b'],
   ];
   const libres = cola.filter((x) => sinDecidir(x.id));
@@ -213,7 +278,14 @@ export function Bandeja({
               const xp = prop.get(x.id);
               const xd = decision(x.id);
               const xr = resultados.get(x.id);
-              const pill: ['r' | 'y' | 'g', string] | null = xr ? [xr.k, xr.t] : xc ? pillHist(xc) : null;
+              const xcon = consulta(x.id);
+              const pill: ['r' | 'y' | 'g', string] | null = xr
+                ? [xr.k, xr.t]
+                : xcon
+                  ? ['y', `⚑ Para ${xcon.para}`]
+                  : xc
+                    ? pillHist(xc)
+                    : null;
               const dotK = xp ? (xp.k === 'g' && xp.mirar.length ? 'y' : xp.k) : 'g';
               return (
                 <li key={x.id} className={xd ? 'hecha' : ''}>
@@ -242,7 +314,9 @@ export function Bandeja({
         <article className="ficha">
           {!p || !pr ? (
             <div className="vacia" style={{ padding: '40px 18px' }}>
-              {filtro === 'res'
+              {filtro === 'con' && !libres.length
+                ? 'No hay consultas pendientes. Desde Para revisar, "Que la mire…" pasa una postulación acá.'
+                : filtro === 'res'
                 ? 'Postulaciones que ya tienen resultado: entraron a la plataforma o ya pasaron por la planilla Proceso y Contratos. Elegí una para ver dónde quedó.'
                 : libres.length
                   ? 'Elegí una postulación de la lista.'
@@ -283,6 +357,26 @@ export function Bandeja({
                   </div>
                 </div>
               ) : (
+              <>
+              {cons && (
+                <div className="propone y">
+                  <span className="dot y" />
+                  <div>
+                    <b>
+                      ⚑ {quien(cons.pedido_por)} pidió que la mire {cons.para} · {fecha(cons.created_at)}
+                    </b>
+                    <ul>
+                      {cons.nota && <li>“{cons.nota}”</li>}
+                      <li>
+                        Decidí abajo como siempre.{' '}
+                        <button className="lnk" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', textDecoration: 'underline', color: 'inherit', font: 'inherit' }} disabled={guardando} onClick={sacarConsulta}>
+                          Sacar de Consultas
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              )}
               <div className={`propone ${colorPr}`}>
                 <span className={`dot ${colorPr}`} />
                 <div>
@@ -295,6 +389,7 @@ export function Bandeja({
                   </ul>
                 </div>
               </div>
+              </>
               )}
               <div style={{ padding: '14px 18px 4px' }}>
                 <BloquePostulacion p={p} c={c} />
@@ -332,9 +427,19 @@ export function Bandeja({
                     className="inp"
                     value={comentario}
                     onChange={(e) => setComentario(e.target.value)}
-                    placeholder="Comentario (opcional). Queda para si se vuelve a postular."
+                    placeholder="Comentario (opcional). Queda para si se vuelve a postular, o como nota de la consulta."
                     aria-label="Comentario"
                   />
+                  {/* Pedido de Orne: cuando un perfil les da duda, se lo pasan a la otra (de cualquier país). */}
+                  <div className="fila">
+                    <span className="lbl">¿Te genera duda?</span>
+                    {RECRUITERS.filter((r) => r !== cons?.para).map((r) => (
+                      <button key={r} className="btn" disabled={guardando} onClick={() => consultar(r)}>
+                        Que la mire {r}
+                      </button>
+                    ))}
+                    <span className="atajos">Pasa a Consultas con el comentario como nota</span>
+                  </div>
                 </div>
               )}
             </>
@@ -343,6 +448,12 @@ export function Bandeja({
       </div>
     </>
   );
+}
+
+/** "orne@…" → "orne": quién pidió la consulta, corto. */
+function quien(email: string): string {
+  const u = email.split('@')[0];
+  return u.charAt(0).toUpperCase() + u.slice(1);
 }
 
 function pillHist(c: Cruce): ['r' | 'y', string] | null {
