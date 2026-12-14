@@ -261,8 +261,10 @@ function Tarjeta({
         <Check on={x.contrato_enviado_at} onClick={() => tildar(x, 'contrato_enviado_at', ctx)} title="Tildalo cuando mandes el sobre de DocuSign">
           {x.contrato_enviado_at ? 'Contrato enviado' : 'Falta enviar el contrato'}
         </Check>
-        <Check on={x.tyc_firmado_at} onClick={() => tildar(x, 'tyc_firmado_at', ctx)} title="Después se tilda solo con el aviso de DocuSign">
-          {x.tyc_firmado_at ? 'Firmó en DocuSign' : 'Falta la firma'}
+        {/* Firma y control de datos van en el mismo tilde a propósito: así nadie
+            tilda la firma sin comparar los datos con Info plataforma. */}
+        <Check on={x.tyc_firmado_at} onClick={() => tildar(x, 'tyc_firmado_at', ctx)} title="Tildalo cuando firmó y revisaste que los datos coincidan con Info plataforma">
+          {x.tyc_firmado_at ? 'Firmó · datos OK' : 'Falta firma y revisar datos'}
         </Check>
       </div>
     );

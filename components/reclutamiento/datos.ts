@@ -256,7 +256,7 @@ export const ETAPAS: Etapa[] = [
   {
     k: 'tyc',
     t: 'Términos y condiciones',
-    que: 'Contrato enviado: se tilda a mano al mandar el sobre de DocuSign. Firma: por ahora a mano, cuando llega a talent@ el aviso de sobre completado. Pasar a Activar perfil no manda mail.',
+    que: 'Contrato enviado: se tilda a mano al mandar el sobre de DocuSign. Firmó · datos OK: un solo tilde, cuando llegó el aviso de sobre completado y los datos coinciden con Info plataforma. Pasar a Activar perfil no manda mail.',
     mail: null,
     mailTipo: null,
     limT: '48 h',
