@@ -395,20 +395,34 @@ const TXT_PLANILLA: Record<string, string> = {
   otro: 'otro estado',
 };
 export function resultado(p: Postulacion, c: Cruce): { t: string; k: 'g' | 'y' | 'r' } | null {
-  if (c.entroDespues && c.coincide === 'mail' && c.ter) {
+  const dia = p.postulado_at.slice(0, 10);
+  // Por nombre solo cuenta si el alta llegó dentro de los 6 meses de la
+  // postulación: así es casi seguro la misma persona que se postuló con un
+  // mail y atiende con otro (pasaba con 34 personas: gmail en el form,
+  // hotmail en la plataforma), y no un homónimo que entró años después.
+  const porNombre =
+    c.coincide === 'nombre' && !!c.ter?.inicio && (Date.parse(c.ter.inicio) - Date.parse(dia)) / 86_400_000 <= 180;
+  if (c.entroDespues && c.ter && (c.coincide === 'mail' || porNombre)) {
+    const nota = c.coincide === 'nombre' ? ' · por nombre' : '';
     // La salida va primero: el CSV puede seguir diciendo "activo" después de la baja.
     if (c.salio || !c.ter.activo) {
       const f = c.salio?.fecha ?? c.ter.fecha_baja;
-      return { t: `Ingresó · se fue${f ? ` (${fecha(f)})` : ''}`, k: 'y' };
+      return { t: `Ingresó · se fue${f ? ` (${fecha(f)})` : ''}${nota}`, k: 'y' };
     }
-    return { t: 'Ingresó · atiende', k: 'g' };
+    return { t: `Ingresó · atiende${nota}`, k: 'g' };
   }
   if (c.perfilEntro) return { t: 'Ingresó · ya no está', k: 'y' };
-  if (p.postulado_at.slice(0, 10) < TABLERO_DESDE && c.proceso && c.procesoPor === 'mail') {
+  // Una baja cargada (form de desvinculación, por mail o CUIT) posterior a la
+  // postulación quiere decir que entró, aunque no esté en el CSV.
+  if (c.salio && !c.ter) return { t: `Ingresó · se fue${c.salio.fecha ? ` (${fecha(c.salio.fecha)})` : ''}`, k: 'y' };
+  // La planilla por nombre también cuenta: muchas filas tienen otro mail que
+  // el del form (o ninguno). Es en el mismo país y se aclara.
+  if (dia < TABLERO_DESDE && c.proceso) {
+    const nota = c.procesoPor === 'nombre' ? ' · por nombre' : '';
     const e = c.proceso.estado;
-    if (e === 'comienza') return { t: 'Comenzó (planilla)', k: 'g' };
-    if (e === 'no_avanza') return { t: 'No avanzó (planilla)', k: 'r' };
-    return { t: `En proceso en la planilla: ${TXT_PLANILLA[e] ?? e}`, k: 'y' };
+    if (e === 'comienza') return { t: `Comenzó (planilla)${nota}`, k: 'g' };
+    if (e === 'no_avanza') return { t: `No avanzó (planilla)${nota}`, k: 'r' };
+    return { t: `En proceso en la planilla: ${TXT_PLANILLA[e] ?? e}${nota}`, k: 'y' };
   }
   return null;
 }
