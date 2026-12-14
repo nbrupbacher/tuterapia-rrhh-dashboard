@@ -396,8 +396,12 @@ const TXT_PLANILLA: Record<string, string> = {
 };
 export function resultado(p: Postulacion, c: Cruce): { t: string; k: 'g' | 'y' | 'r' } | null {
   if (c.entroDespues && c.coincide === 'mail' && c.ter) {
-    if (c.ter.activo) return { t: 'Ingresó · atiende', k: 'g' };
-    return { t: `Ingresó · se fue${c.ter.fecha_baja ? ` (${fecha(c.ter.fecha_baja)})` : ''}`, k: 'y' };
+    // La salida va primero: el CSV puede seguir diciendo "activo" después de la baja.
+    if (c.salio || !c.ter.activo) {
+      const f = c.salio?.fecha ?? c.ter.fecha_baja;
+      return { t: `Ingresó · se fue${f ? ` (${fecha(f)})` : ''}`, k: 'y' };
+    }
+    return { t: 'Ingresó · atiende', k: 'g' };
   }
   if (c.perfilEntro) return { t: 'Ingresó · ya no está', k: 'y' };
   if (p.postulado_at.slice(0, 10) < TABLERO_DESDE && c.proceso && c.procesoPor === 'mail') {
