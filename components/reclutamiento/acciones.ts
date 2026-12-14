@@ -139,6 +139,7 @@ type CampoFecha =
   | 'situacional_at'
   | 'info_plataforma_at'
   | 'especializaciones_at'
+  | 'contrato_enviado_at'
   | 'tyc_firmado_at'
   | 'wpp_caro_at'
   | 'wpp_orne_at';

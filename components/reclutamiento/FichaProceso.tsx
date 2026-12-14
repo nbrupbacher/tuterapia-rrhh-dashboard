@@ -412,9 +412,19 @@ export function FichaProceso({
             <h3>Términos y condiciones</h3>
             <div className="preg">
               <span className="q">
-                T&amp;C enviado <span className="sub">· {x.tyc_enviado_at ? fecha(x.tyc_enviado_at, true) : 'sin fecha'}</span>
+                Mail de T&amp;C <span className="sub">· {x.tyc_enviado_at ? `salió ${fecha(x.tyc_enviado_at, true)}` : 'sin fecha'} · avisa que llega el contrato</span>
               </span>
               <span />
+            </div>
+            <div className="preg">
+              <span className="q">
+                Contrato enviado <span className="sub">· el sobre de DocuSign, a mano</span>
+              </span>
+              <span className="ev">
+                <button className={x.contrato_enviado_at ? 'on g' : ''} onClick={() => tildar(x, 'contrato_enviado_at', ctx)}>
+                  {x.contrato_enviado_at ? `✓ ${fecha(x.contrato_enviado_at)}` : 'Marcar hecho'}
+                </button>
+              </span>
             </div>
             <div className="preg">
               <span className="q">
