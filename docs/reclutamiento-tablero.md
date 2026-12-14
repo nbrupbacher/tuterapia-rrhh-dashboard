@@ -58,6 +58,10 @@ archivado, y abre la ficha.
   No cumple requisitos, No pasó la entrevista, Desistió, Otro.
 - Cada cambio de etapa escribe una línea en `reclu_movimientos` (de dónde, a
   dónde, quién, cuándo). Nunca se borra: de ahí salen los tiempos.
+- **T&C**: el mail de la Matrix solo avisa que llega el contrato. El sobre de
+  DocuSign lo manda Talent (Belu) a mano y lo tilda como **Contrato enviado**
+  (`contrato_enviado_at`), así se sabe a quién ya se le mandó. La firma, por
+  ahora, también a mano.
 - **Perfil activado** manda "Comienza la experiencia" (lleva los links de los
   grupos) y pasa sola a Comenzó. Los WhatsApp de Caro y Orne se tildan a mano
   después, en la ficha: la tarjeta de Activar perfil solo tiene el botón.
