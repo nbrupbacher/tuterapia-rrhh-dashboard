@@ -25,6 +25,12 @@ estuvieron (`bajas_historicas`, `perfiles_plataforma`) y los mínimos
    historial. Botones: **Orne**, **Belu** (avanza y queda como su recruiter)
    o **No avanza** con motivo de la lista y comentario opcional. Atajos
    O / B / N, J / K para moverse.
+   **Ya resueltas** (cuarta tarjeta): las que no tienen decisión en la Matrix
+   pero ya tienen resultado, y por eso no cuentan para revisar. Entró a la
+   plataforma después de esa postulación (atiende o ya se fue), o, si es de
+   antes del tablero (11/12/2026), ya pasó por la planilla Proceso y
+   Contratos. Solo con coincidencia por mail. Quien vuelve a postularse
+   después de haber entrado sigue en Para revisar.
 2. **Proceso por etapas.** El tablero. Filtro por recruiter (Todas / Orne /
    Belu) y por país.
 3. **Métricas.** Volumen, qué pasó con cada propuesta mes a mes, tiempos,

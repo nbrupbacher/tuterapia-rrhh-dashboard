@@ -379,6 +379,36 @@ export function propuesta(p: Postulacion, c: Cruce): Propone {
   return { k: 'g', t: 'Propone: avanza', razones: [`Cumple los 5 mínimos${mirar.length || !sinHist ? '.' : ' y no tiene historial.'}`], mirar };
 }
 
+// ===== Bandeja: postulaciones que ya tienen resultado =====
+// Antes del tablero, Talent decidía en la planilla Proceso y Contratos: ~1700
+// postulaciones históricas quedaban "sin decisión" aunque la persona hubiera
+// entrado o se hubiera ido. Esas no son para revisar: se muestra dónde quedó.
+// Solo con coincidencia por mail (por nombre hay homónimos: eso se mira).
+// Desde que arrancó el tablero se decide en la Matrix: una postulación nueva
+// de alguien que figura en la planilla es alguien que vuelve, y se revisa.
+export const TABLERO_DESDE = '2026-12-11';
+const TXT_PLANILLA: Record<string, string> = {
+  entrevista: 'Entrevista',
+  proximos_pasos: 'Próximos pasos',
+  ultimos_pasos: 'Últimos pasos',
+  contrato: 'Contrato',
+  otro: 'otro estado',
+};
+export function resultado(p: Postulacion, c: Cruce): { t: string; k: 'g' | 'y' | 'r' } | null {
+  if (c.entroDespues && c.coincide === 'mail' && c.ter) {
+    if (c.ter.activo) return { t: 'Ingresó · atiende', k: 'g' };
+    return { t: `Ingresó · se fue${c.ter.fecha_baja ? ` (${fecha(c.ter.fecha_baja)})` : ''}`, k: 'y' };
+  }
+  if (c.perfilEntro) return { t: 'Ingresó · ya no está', k: 'y' };
+  if (p.postulado_at.slice(0, 10) < TABLERO_DESDE && c.proceso && c.procesoPor === 'mail') {
+    const e = c.proceso.estado;
+    if (e === 'comienza') return { t: 'Comenzó (planilla)', k: 'g' };
+    if (e === 'no_avanza') return { t: 'No avanzó (planilla)', k: 'r' };
+    return { t: `En proceso en la planilla: ${TXT_PLANILLA[e] ?? e}`, k: 'y' };
+  }
+  return null;
+}
+
 // ===== Entrevista: decisión sugerida =====
 // La misma regla de la planilla: requisito sin cumplir → revisar; "Mal" en una
 // ★ o 2 "Mal" → No avanza; 1 "Mal" o 3 "A revisar" → En duda; si no, Avanza.
