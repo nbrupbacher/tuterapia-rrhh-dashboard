@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Cruce, DecisionRow, Postulacion } from '@/lib/reclutamiento';
 import { BloquePostulacion } from './BloquePostulacion';
-import { CASILLA, MOTIVOS, RECRUITERS, avanzarPostulacion, fecha, noAvanzaPostulacion, propuesta, type Proc } from './datos';
+import { CASILLA, MOTIVOS, RECRUITERS, avanzarPostulacion, fecha, noAvanzaPostulacion, propuesta, resultado, type Proc } from './datos';
 import type { Ctx } from './Tablero';
 
-type Filtro = 'todas' | 'g' | 'r';
+type Filtro = 'todas' | 'g' | 'r' | 'res';
 type Periodo = '30' | '90' | 'T';
 
 /**
@@ -44,7 +44,18 @@ export function Bandeja({
 
   const desde = periodo === 'T' ? 0 : Date.now() - Number(periodo) * 86_400_000;
   const enPeriodo = useMemo(() => posts.filter((p) => Date.parse(p.postulado_at) >= desde), [posts, desde]);
-  const pendientes = useMemo(() => enPeriodo.filter((p) => !decision(p.id)), [enPeriodo, decision]);
+  // Sin decisión en la Matrix pero con resultado conocido (entró, se fue, o
+  // ya pasó por la planilla): no son para revisar. Ver `resultado`.
+  const resultados = useMemo(() => {
+    const m = new Map<string, NonNullable<ReturnType<typeof resultado>>>();
+    for (const p of enPeriodo) {
+      const c = cruces.get(p.id);
+      const r = c && !decision(p.id) ? resultado(p, c) : null;
+      if (r) m.set(p.id, r);
+    }
+    return m;
+  }, [enPeriodo, cruces, decision]);
+  const pendientes = useMemo(() => enPeriodo.filter((p) => !decision(p.id) && !resultados.has(p.id)), [enPeriodo, decision, resultados]);
   const prop = useMemo(() => {
     const m = new Map<string, ReturnType<typeof propuesta>>();
     for (const p of enPeriodo) {
@@ -55,10 +66,15 @@ export function Bandeja({
   }, [enPeriodo, cruces]);
 
   const cola = useMemo(
-    () => enPeriodo.filter((p) => (!decision(p.id) || hechas.has(p.id)) && (filtro === 'todas' || prop.get(p.id)?.k === filtro)),
-    [enPeriodo, decision, hechas, filtro, prop],
+    () =>
+      filtro === 'res'
+        ? enPeriodo.filter((p) => resultados.has(p.id))
+        : enPeriodo.filter(
+            (p) => ((!decision(p.id) && !resultados.has(p.id)) || hechas.has(p.id)) && (filtro === 'todas' || prop.get(p.id)?.k === filtro),
+          ),
+    [enPeriodo, decision, hechas, filtro, prop, resultados],
   );
-  const sinDecidir = (id: string) => !decision(id);
+  const sinDecidir = (id: string) => !decision(id) && !resultados.has(id);
 
   function siguiente(dir: 1 | -1, desdeId = actual) {
     const l = cola.filter((p) => sinDecidir(p.id) || p.id === desdeId);
@@ -92,9 +108,10 @@ export function Bandeja({
   const p = posts.find((x) => x.id === actual) ?? null;
   const c = p ? cruces.get(p.id) : undefined;
   const d = p ? decision(p.id) : null;
+  const res = p ? resultados.get(p.id) ?? null : null;
 
   async function decidir(dec: 'avanza' | 'no_avanza', rec?: string) {
-    if (!p || !c || d || guardando) return;
+    if (!p || !c || d || res || guardando) return;
     if (!ctx.userEmail) return ctx.toast('No se sabe quién está usando el dashboard: volvé a entrar.', true);
     if (dec === 'no_avanza' && !motivo) {
       ctx.toast('Elegí el motivo de No avanza.');
@@ -155,6 +172,7 @@ export function Bandeja({
     ['todas', 'Para revisar', pendientes.length, ''],
     ['g', 'Propone avanzar', n('g'), 'g'],
     ['r', 'Propone no avanzar', n('r'), 'r'],
+    ['res', 'Ya resueltas', resultados.size, 'b'],
   ];
   const libres = cola.filter((x) => sinDecidir(x.id));
   const pos = p ? libres.findIndex((x) => x.id === p.id) : -1;
@@ -191,7 +209,8 @@ export function Bandeja({
               const xc = cruces.get(x.id);
               const xp = prop.get(x.id);
               const xd = decision(x.id);
-              const pill = xc ? pillHist(xc) : null;
+              const xr = resultados.get(x.id);
+              const pill: ['r' | 'y' | 'g', string] | null = xr ? [xr.k, xr.t] : xc ? pillHist(xc) : null;
               const dotK = xp ? (xp.k === 'g' && xp.mirar.length ? 'y' : xp.k) : 'g';
               return (
                 <li key={x.id} className={xd ? 'hecha' : ''}>
@@ -220,7 +239,11 @@ export function Bandeja({
         <article className="ficha">
           {!p || !pr ? (
             <div className="vacia" style={{ padding: '40px 18px' }}>
-              {libres.length ? 'Elegí una postulación de la lista.' : 'Listo: no quedan postulaciones por revisar con este filtro.'}
+              {filtro === 'res'
+                ? 'Postulaciones que ya tienen resultado: entraron a la plataforma o ya pasaron por la planilla Proceso y Contratos. Elegí una para ver dónde quedó.'
+                : libres.length
+                  ? 'Elegí una postulación de la lista.'
+                  : 'Listo: no quedan postulaciones por revisar con este filtro.'}
             </div>
           ) : (
             <>
@@ -235,7 +258,9 @@ export function Bandeja({
                   </div>
                 </div>
                 <div className="pos sub">
-                  {d ? (
+                  {res ? (
+                    <span className={`pill ${res.k}`}>{res.t}</span>
+                  ) : d ? (
                     <span className="pill b">Decidido: {d.decision === 'avanza' ? d.motivo : `No avanza · ${d.motivo}`}</span>
                   ) : pos >= 0 ? (
                     <>
@@ -244,6 +269,17 @@ export function Bandeja({
                   ) : null}
                 </div>
               </div>
+              {res ? (
+                <div className="propone b">
+                  <span className="dot b" />
+                  <div>
+                    <b>Ya tiene resultado: {res.t}</b>
+                    <ul>
+                      <li>No hace falta decidir: esta postulación ya se resolvió fuera del tablero. Abajo está el detalle del cruce.</li>
+                    </ul>
+                  </div>
+                </div>
+              ) : (
               <div className={`propone ${colorPr}`}>
                 <span className={`dot ${colorPr}`} />
                 <div>
@@ -256,10 +292,11 @@ export function Bandeja({
                   </ul>
                 </div>
               </div>
+              )}
               <div style={{ padding: '14px 18px 4px' }}>
                 <BloquePostulacion p={p} c={c} />
               </div>
-              {!d && (
+              {!d && !res && (
                 <div className="decidir">
                   <span className="lbl">Avanza: mandar la propuesta con la agenda de</span>
                   <div className="recs">

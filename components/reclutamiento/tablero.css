@@ -46,6 +46,7 @@
 .rt .tile.on { border-color: var(--ac); box-shadow: inset 0 0 0 1px var(--ac); }
 .rt .tile .kv { font-size: 21px; font-weight: 600; letter-spacing: -.4px; font-variant-numeric: tabular-nums; margin: 0; }
 .rt .tile .kl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--t2); display: flex; align-items: center; gap: 6px; }
+.rt .tile.b .kv { color: var(--bt); } .rt .dot.b { background: var(--bt); }
 .rt .tile.g .kv { color: var(--v); } .rt .tile.y .kv { color: var(--am); } .rt .tile.r .kv { color: var(--rt); }
 @media (max-width: 560px) { .rt .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
@@ -72,6 +73,7 @@
 .rt .propone.g { border-color: rgba(52,211,153,.3); background: rgba(52,211,153,.06); }
 .rt .propone.y { border-color: rgba(245,166,35,.35); background: rgba(245,166,35,.06); }
 .rt .propone.r { border-color: rgba(240,82,82,.45); background: rgba(240,82,82,.07); }
+.rt .propone.b { border-color: rgba(79,142,247,.3); background: rgba(79,142,247,.06); }
 .rt .propone .dot { margin-top: 5px; }
 .rt .propone b { display: block; font-size: 13px; }
 .rt .propone ul { margin: 4px 0 0; padding-left: 16px; color: var(--t2); font-size: 12.5px; }
