@@ -150,6 +150,9 @@ export type Cruce = {
   perfilPrevio: PerfilPlat | null;
   perfilPor: 'mail' | 'nombre' | null;
   perfilAlta: string | null;
+  // Perfil inactivo de la plataforma que se dio de alta DESPUÉS de esta
+  // postulación (solo por mail): entró con esta postulación y ya no está.
+  perfilEntro: PerfilPlat | null;
   proceso: ProcesoRow | null;
   procesoPor: 'mail' | 'nombre' | null;
   procesos: ProcesoRow[];
@@ -478,7 +481,9 @@ export function cruzar(
       }
     }
     const perfilAlta = perfilPrevio ? altaAprox(perfilPrevio.id) : null;
+    let perfilEntro: PerfilPlat | null = null;
     if (perfilPrevio && perfilAlta && dia <= perfilAlta) {
+      if (perfilPor === 'mail') perfilEntro = perfilPrevio;
       perfilPrevio = null;
       perfilPor = null;
     }
@@ -512,6 +517,7 @@ export function cruzar(
       perfilPrevio,
       perfilPor,
       perfilAlta: perfilPrevio ? perfilAlta : null,
+      perfilEntro,
       proceso: procs.length ? procs[procs.length - 1] : null,
       procesoPor,
       procesos: procs,
