@@ -108,7 +108,10 @@ export function Bandeja({
   const p = posts.find((x) => x.id === actual) ?? null;
   const c = p ? cruces.get(p.id) : undefined;
   const d = p ? decision(p.id) : null;
-  const res = p ? resultados.get(p.id) ?? null : null;
+  // Directo del cruce, no de `resultados`: desde el buscador se puede abrir
+  // una postulación fuera del período elegido (pasó: se veía "Propone:
+  // avanza" en alguien que ya había entrado y se había ido).
+  const res = p && c && !d ? resultado(p, c) : null;
 
   async function decidir(dec: 'avanza' | 'no_avanza', rec?: string) {
     if (!p || !c || d || res || guardando) return;
