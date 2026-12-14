@@ -74,6 +74,17 @@ archivado, y abre la ficha.
   **Firmó · datos OK** (`tyc_firmado_at`): un solo tilde para la firma y el
   control de datos contra Info plataforma, a propósito, para que no se
   saltee el control.
+  La Matrix ayuda con la firma: el script de talent@ de cada país toma el
+  "Completado" de DocuSign (talent@ va con copia, en el orden 2 de la
+  plantilla) y le manda la constancia a `/api/talent/reclu-firmas`. Ahí se lee
+  por posición (`lib/constancia.ts`: DocuSign dibuja los datos en una capa
+  aparte, y el texto plano sale desordenado), se busca el proceso por mail,
+  nombre del asunto o CUIT/RUT, y se compara nombre, mail, CUIT/RUT y (AR) el
+  DNI dentro del CUIT. Se guarda solo cuándo firmó y qué coincide
+  (`tyc_firma_detectada_at`, `tyc_control`), nunca los datos. La tarjeta
+  muestra "✓ Firmó en DocuSign … · coinciden …" o "⚠ no coincide: …".
+  Matrícula, domicilio y teléfono no tienen con qué compararse: los mira Talent.
+  Si cambia la plantilla de la constancia, hay que volver a medir las filas.
 - **Perfil activado** manda "Comienza la experiencia" (lleva los links de los
   grupos) y pasa sola a Comenzó. Los WhatsApp de Caro y Orne se tildan a mano
   después, en la ficha: la tarjeta de Activar perfil solo tiene el botón.

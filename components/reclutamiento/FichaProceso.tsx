@@ -18,6 +18,7 @@ import {
   fecha,
   guardarEntrevista,
   sugerida,
+  textoFirma,
   type EtapaK,
   type Entrev,
   type MailRow,
@@ -439,9 +440,24 @@ export function FichaProceso({
                 </button>
               </span>
             </div>
+            {textoFirma(x) && (
+              <div className={`propone ${textoFirma(x)!.k === 'ok' ? 'g' : 'y'}`} style={{ margin: '8px 0 0', flexDirection: 'column', gap: 0 }}>
+                <b>{textoFirma(x)!.k === 'ok' ? '✓' : '⚠'} {textoFirma(x)!.t}</b>
+                {!!x.tyc_control?.items.length && (
+                  <ul>
+                    {x.tyc_control.items.map((i) => (
+                      <li key={i.campo}>
+                        {i.campo}: {i.estado === 'ok' ? 'coincide' : i.estado === 'distinto' ? 'NO coincide' : i.estado === 'vacio' ? 'lo dejó vacío' : 'la Matrix no tiene con qué compararlo'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <div className="nota-mail" style={{ marginTop: 6 }}>
-              Un solo tilde para las dos cosas, así no se pasa por alto el control: la firma se ve en el aviso de sobre completado que llega a
-              talent@, y los datos se comparan a mano con Info plataforma (Ver Info plataforma, en Entrevista). Los datos bancarios no se traen a la Matrix.
+              La Matrix lee la constancia del aviso de DocuSign y compara nombre, mail, {x.pais === 'UY' ? 'RUT' : 'CUIT y DNI'} con lo que puso en el
+              form; no guarda los datos. Matrícula, domicilio y teléfono no tiene con qué compararlos: esos se miran con Info plataforma
+              antes de tildar. Los datos bancarios no se traen a la Matrix.
             </div>
           </div>
         )}

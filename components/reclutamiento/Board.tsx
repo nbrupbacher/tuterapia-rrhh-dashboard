@@ -15,6 +15,7 @@ import {
   faltaWpp,
   fecha,
   sugerida,
+  textoFirma,
   vencido,
   type EtapaK,
   type Entrev,
@@ -266,6 +267,10 @@ function Tarjeta({
         <Check on={x.tyc_firmado_at} onClick={() => tildar(x, 'tyc_firmado_at', ctx)} title="Tildalo cuando firmó y revisaste que los datos coincidan con Info plataforma">
           {x.tyc_firmado_at ? 'Firmó · datos OK' : 'Falta firma y revisar datos'}
         </Check>
+        {/* Lo detecta el script con el aviso de DocuSign; el tilde de arriba sigue siendo de Talent. */}
+        {!x.tyc_firmado_at && textoFirma(x) && (
+          <span className={textoFirma(x)!.k === 'ok' ? 'ok' : 'aviso'}>{textoFirma(x)!.k === 'ok' ? '✓ ' : '⚠ '}{textoFirma(x)!.t}</span>
+        )}
       </div>
     );
     // Activar perfil: la tarjeta solo lleva el botón. Los links de los grupos van

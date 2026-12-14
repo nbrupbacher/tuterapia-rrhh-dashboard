@@ -60,6 +60,10 @@ export type Proc = {
   // El sobre de DocuSign (lo manda Talent a mano); tyc_enviado_at es el mail que avisa.
   contrato_enviado_at?: string | null;
   tyc_firmado_at: string | null;
+  // Lo pone el script de talent@ con el "Completado" de DocuSign: cuándo firmó y
+  // si los datos de la constancia coinciden con los de la Matrix (sin los datos).
+  tyc_firma_detectada_at?: string | null;
+  tyc_control?: TycControl | null;
   dgi_recibido_at: string | null;
   dgi_link: string | null;
   dgi_excepcion: boolean;
@@ -299,6 +303,27 @@ export const ARCHIVO = 30;
 export function dias(desde: string | null | undefined, ahora = Date.now()): number | null {
   if (!desde) return null;
   return Math.max(0, Math.floor((ahora - Date.parse(desde)) / DIA));
+}
+
+export type TycControl = {
+  msg: string;
+  leida: boolean;
+  error: string | null;
+  items: { campo: string; estado: 'ok' | 'distinto' | 'vacio' | 'sin_dato' }[];
+};
+
+/** Una línea con lo que encontró en la constancia firmada. */
+export function textoFirma(x: Proc): { t: string; k: 'ok' | 'warn' } | null {
+  if (!x.tyc_firma_detectada_at) return null;
+  const cuando = `Firmó en DocuSign ${fecha(x.tyc_firma_detectada_at)}`;
+  const c = x.tyc_control;
+  if (!c?.leida) return { t: `${cuando} · no pude leer la constancia, revisala a mano`, k: 'warn' };
+  const mal = c.items.filter((i) => i.estado === 'distinto').map((i) => i.campo);
+  const vacio = c.items.filter((i) => i.estado === 'vacio').map((i) => i.campo);
+  if (mal.length) return { t: `${cuando} · no coincide: ${mal.join(', ')}`, k: 'warn' };
+  if (vacio.length) return { t: `${cuando} · dejó vacío: ${vacio.join(', ')}`, k: 'warn' };
+  const ok = c.items.filter((i) => i.estado === 'ok').map((i) => i.campo);
+  return { t: `${cuando} · coinciden ${ok.join(', ') || 'los datos que se pueden comparar'}`, k: 'ok' };
 }
 
 export function fecha(iso: string | null | undefined, conHora = false): string {

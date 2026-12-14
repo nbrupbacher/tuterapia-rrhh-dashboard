@@ -292,6 +292,7 @@ function procesarCola() {
     // Antes de la cola y con su propio error: si falla, los mails salen igual.
     try { revisarRespuestas(props); } catch (err) { Logger.log('Respuestas ' + PAIS + ': ' + err.message); }
     try { revisarFormularios(props); } catch (err) { Logger.log('Formularios: ' + err.message); }
+    try { revisarFirmas(props); } catch (err) { Logger.log('Firmas ' + PAIS + ': ' + err.message); }
 
     const cola = leerCola();
     if (!cola.length) return;
@@ -374,6 +375,55 @@ function revisarRespuestas(props) {
   if (!respuestas.length) return;
   const r = pedir(API_RESPUESTAS, { pais: PAIS, respuestas: respuestas });
   if (r.anotadas) Logger.log('Respuestas ' + PAIS + ': ' + r.anotadas + ' nuevas.');
+}
+
+/* ---------- Firma de T&C (DocuSign) ---------- */
+
+// talent@ va con copia en la plantilla de T&C: cuando la persona firma, llega
+// "Completado: …" con la constancia. Se le manda a la Matrix, que la lee,
+// busca el proceso y compara los datos con el form (no los guarda). El tilde
+// "Firmó · datos OK" lo sigue poniendo Talent.
+const API_FIRMAS = API.replace('/reclu-mails', '/reclu-firmas');
+const PROP_FIRMAS = 'firmasVistas';
+
+function revisarFirmas(props) {
+  const ultima = Number(props.getProperty('firmasUltimaVuelta') || 0);
+  if (Date.now() - ultima < MINUTOS_RESPUESTAS * 60 * 1000) return;
+  props.setProperty('firmasUltimaVuelta', String(Date.now()));
+
+  const vistas = JSON.parse(props.getProperty(PROP_FIRMAS) || '{}');
+  const hilos = GmailApp.search('from:docusign.net subject:Completado subject:"Términos y Condiciones" newer_than:14d', 0, 30);
+  hilos.forEach(h => h.getMessages().forEach(m => {
+    const id = m.getId();
+    if (vistas[id] || !/^Completado:/i.test(m.getSubject())) return;
+    const constancia = m.getAttachments({ includeInlineImages: false }).filter(a => /constancia/i.test(a.getName()))[0];
+    try {
+      const r = pedir(API_FIRMAS, {
+        pais: PAIS,
+        message_id: id,
+        asunto: m.getSubject(),
+        recibido_at: m.getDate().toISOString(),
+        pdf: constancia ? Utilities.base64Encode(constancia.getBytes()) : null,
+      });
+      // Anotada o no (alguien que no está en la Matrix): no se vuelve a mandar.
+      vistas[id] = Date.now();
+      Logger.log('Firma ' + PAIS + ': ' + (r.anotada ? 'anotada' + (r.distintos && r.distintos.length ? ' · no coincide ' + r.distintos.join(', ') : '') : r.motivo));
+    } catch (err) {
+      // Si falla la Matrix se reintenta en la próxima vuelta.
+      Logger.log('Firma ' + PAIS + ' ' + id + ': ' + err.message);
+    }
+  }));
+  Object.keys(vistas).forEach(id => { if (Date.now() - vistas[id] > 30 * 86400000) delete vistas[id]; });
+  props.setProperty(PROP_FIRMAS, JSON.stringify(vistas));
+}
+
+// Para probar a mano desde el editor: manda los Completado de las últimas dos
+// semanas (los ya anotados la Matrix los ignora).
+function probarFirmas() {
+  const props = PropertiesService.getScriptProperties();
+  props.deleteProperty('firmasUltimaVuelta');
+  props.deleteProperty(PROP_FIRMAS);
+  revisarFirmas(props);
 }
 
 /* ---------- Formularios de Últimos pasos ---------- */
