@@ -153,6 +153,12 @@ export type Cruce = {
   // Perfil inactivo de la plataforma que se dio de alta DESPUÉS de esta
   // postulación (solo por mail): entró con esta postulación y ya no está.
   perfilEntro: PerfilPlat | null;
+  // Salida POSTERIOR a esta postulación (solo datos seguros: desvinculación
+  // cargada, form de desvinculación por mail o CUIT, o el CSV que ya lo da de
+  // baja). Sirve para quien entró con esta postulación y ya se fue: el CSV
+  // es mensual y puede seguir diciendo "activo" semanas después de la baja
+  // (pasó con alguien que se fue el 1/12 y el último CSV era de noviembre).
+  salio: { fecha: string | null } | null;
   proceso: ProcesoRow | null;
   procesoPor: 'mail' | 'nombre' | null;
   procesos: ProcesoRow[];
@@ -417,6 +423,14 @@ export function cruzar(
       porMailB.push(...(bajaPorMail.get(q.email.toLowerCase()) ?? []));
       if (q.cuit) porCuitB.push(...(bajaPorCuit.get(q.cuit) ?? []));
     }
+    const posterior = (b: BajaHist) => (b.fecha ? b.fecha >= dia : b.anio != null && `${b.anio}-12-31` >= dia);
+    const salidaForm = [...porMailB, ...porCuitB]
+      .filter(posterior)
+      .sort((a, b) => ((a.fecha ?? `${a.anio}`) < (b.fecha ?? `${b.anio}`) ? 1 : -1))[0];
+    let salio: Cruce['salio'] = null;
+    if (desv?.desvinculado_at && desv.desvinculado_at.slice(0, 10) >= dia) salio = { fecha: desv.desvinculado_at.slice(0, 10) };
+    else if (salidaForm) salio = { fecha: salidaForm.fecha };
+    else if (ter && coincide === 'mail' && !ter.activo) salio = { fecha: ter.fecha_baja };
     bajaHist = ultima(porMailB);
     if (bajaHist) bajaHistPor = 'mail';
     else if ((bajaHist = ultima(porCuitB))) bajaHistPor = 'cuit';
@@ -518,6 +532,7 @@ export function cruzar(
       perfilPor,
       perfilAlta: perfilPrevio ? perfilAlta : null,
       perfilEntro,
+      salio,
       proceso: procs.length ? procs[procs.length - 1] : null,
       procesoPor,
       procesos: procs,
