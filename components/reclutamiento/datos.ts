@@ -591,6 +591,27 @@ export async function avanzarPostulacion(
   return { proc: proc as Proc, decision: dec };
 }
 
+/** "Que la mire Belu / Orne": una por postulación, se pisa si se la vuelven a pasar. */
+export type ConsultaRow = { postulacion_id: string; para: string; nota: string | null; pedido_por: string; created_at: string };
+
+export async function pasarConsulta(postulacionId: string, para: string, nota: string, userEmail: string) {
+  const { data, error } = await getSupabase()
+    .from('reclu_consultas')
+    .upsert(
+      { postulacion_id: postulacionId, para, nota: nota.trim() || null, pedido_por: userEmail, created_at: new Date().toISOString() },
+      { onConflict: 'postulacion_id' },
+    )
+    .select('postulacion_id,para,nota,pedido_por,created_at')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as ConsultaRow;
+}
+
+export async function quitarConsulta(postulacionId: string) {
+  const { error } = await getSupabase().from('reclu_consultas').delete().eq('postulacion_id', postulacionId);
+  if (error) throw new Error(error.message);
+}
+
 export async function noAvanzaPostulacion(p: Postulacion, motivo: string, comentario: string, userEmail: string) {
   const { data, error } = await getSupabase()
     .from('postulacion_decisiones')

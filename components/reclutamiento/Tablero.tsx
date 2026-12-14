@@ -19,7 +19,7 @@ import { Bandeja } from './Bandeja';
 import { Board } from './Board';
 import { FichaProceso } from './FichaProceso';
 import { Metricas } from './Metricas';
-import { ETAPA, Conflicto, archivada, dias, fecha, norm, type Entrev, type MailRow, type Mov, type Proc, type RespRow, type CitaRow } from './datos';
+import { ETAPA, Conflicto, archivada, dias, fecha, norm, type Entrev, type MailRow, type Mov, type Proc, type RespRow, type CitaRow, type ConsultaRow } from './datos';
 import './tablero.css';
 
 /**
@@ -113,6 +113,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   const [entrevs, setEntrevs] = useState<Entrev[]>([]);
   const [resps, setResps] = useState<RespRow[]>([]);
   const [citas, setCitas] = useState<CitaRow[]>([]);
+  const [consultas, setConsultas] = useState<Map<string, ConsultaRow>>(new Map());
   // La primera lectura ya la hace cargar(): el intervalo recarga desde la segunda.
   const primeraVuelta = useRef(true);
 
@@ -205,6 +206,10 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
         leerTodo<PerfilPlat>('perfiles_plataforma', 'id,pais,nombre,email').catch(() => [] as PerfilPlat[]),
         recargarProcesos(),
       ]);
+      // Aparte y sin frenar la carga: si la tabla no está, la bandeja anda sin consultas.
+      leerTodo<ConsultaRow>('reclu_consultas', 'postulacion_id,para,nota,pedido_por,created_at', 'created_at', 'postulacion_id')
+        .then((cs) => setConsultas(new Map(cs.map((x) => [x.postulacion_id, x]))))
+        .catch(() => undefined);
       setPosts(p);
       setDecisiones(d);
       setBase({ ters, desvs, multas, fants, bajas, procs: procsViejos, perfiles });
@@ -406,7 +411,24 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
       {error && <div className="err">No se pudo cargar: {error}</div>}
 
       {vista === 'revision' && (
-        <Bandeja posts={postsPais} cruces={cruces} decision={decision} actual={actual} setActual={setActual} activo={!ficha} ctx={ctx} />
+        <Bandeja
+          posts={postsPais}
+          cruces={cruces}
+          decision={decision}
+          consultas={consultas}
+          setConsulta={(id, c) =>
+            setConsultas((prev) => {
+              const m = new Map(prev);
+              if (c) m.set(id, c);
+              else m.delete(id);
+              return m;
+            })
+          }
+          actual={actual}
+          setActual={setActual}
+          activo={!ficha}
+          ctx={ctx}
+        />
       )}
       {vista === 'tablero' && (
         <Board procs={procsPais} pais={pais} entrevs={entrevs} resps={resps} citas={citas} ctx={ctx} />
