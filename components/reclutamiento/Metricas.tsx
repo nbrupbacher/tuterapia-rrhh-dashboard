@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import type { PaisFilter } from '@/lib/types';
+import type { Postulacion, ProcesoRow } from '@/lib/reclutamiento';
 import { ETAPA, MOTIVOS, ORDEN, RECRUITERS, type EtapaK, type Mov, type Proc } from './datos';
 
 /**
@@ -10,6 +11,16 @@ import { ETAPA, MOTIVOS, ORDEN, RECRUITERS, type EtapaK, type Mov, type Proc } f
  * los meses: no tienen la fecha de la propuesta, solo la de la carga, y
  * caerían todos en el mes en que se importaron.
  */
+
+/*
+ * Los meses de antes del tablero salen de la planilla Proceso y Contratos
+ * (tabla `procesos`): una fila por persona que entró al proceso, con
+ * recruiter y estado. No tiene la fecha de la propuesta ni de cada etapa: por
+ * eso ahí no hay tiempos ni motivos, y "propuestas" son quienes entraron al
+ * proceso. La columna Mes es solo el nombre: la planilla es de 2026.
+ */
+const DESDE = '2026-10';
+const PLANILLA_ANIO = 2026;
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -28,15 +39,22 @@ type Mes = { prop: number; entr: number; ingr: number; noin: number; proc: numbe
 
 const DESPUES_ENTREVISTA = new Set<EtapaK>(['entrevista', 'situacional', 'ultimos', 'tyc', 'activar', 'comenzo']);
 
-function ultimosMeses(n: number): string[] {
+function mesesDesde(desde: string): string[] {
   const d = new Date();
+  const fin = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const out: string[] = [];
-  for (let i = n - 1; i >= 0; i--) {
-    const m = new Date(d.getFullYear(), d.getMonth() - i, 1);
-    out.push(`${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`);
+  let [y, m] = desde.split('-').map(Number);
+  for (let k = `${y}-${String(m).padStart(2, '0')}`; k <= fin; k = `${y}-${String(m).padStart(2, '0')}`) {
+    out.push(k);
+    if (++m > 12) { m = 1; y++; }
   }
-  return out;
+  // Se ven los últimos 6: más no entran en el gráfico.
+  return out.slice(-6);
 }
+const mesPlanilla = (r: ProcesoRow) => {
+  const i = MESES.indexOf(String(r.mes ?? '').trim().toLowerCase());
+  return i < 0 ? null : `${PLANILLA_ANIO}-${String(i + 1).padStart(2, '0')}`;
+};
 const mesDe = (iso: string) => {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -47,8 +65,20 @@ function duracion(ms: number): string {
   return `${Math.round(ms / (24 * H))} días`;
 }
 
-export function Metricas({ procs, movs, pais }: { procs: Proc[]; movs: Mov[]; pais: PaisFilter }) {
-  const meses = useMemo(() => ultimosMeses(3), []);
+export function Metricas({
+  procs,
+  movs,
+  pais,
+  planilla,
+  posts,
+}: {
+  procs: Proc[];
+  movs: Mov[];
+  pais: PaisFilter;
+  planilla: ProcesoRow[];
+  posts: Postulacion[];
+}) {
+  const meses = useMemo(() => mesesDesde(DESDE), []);
   const [mes, setMes] = useState(meses[meses.length - 1]);
   const [tip, setTip] = useState<{ m: string; x: number; y: number } | null>(null);
   const chartRef = useRef<HTMLDivElement>(null);
@@ -80,9 +110,30 @@ export function Metricas({ procs, movs, pais }: { procs: Proc[]; movs: Mov[]; pa
     [procs, movsPor],
   );
 
+  const dePlanilla = useMemo(
+    () => planilla.map((r) => ({ r, mes: mesPlanilla(r) })).filter((f): f is { r: ProcesoRow; mes: string } => !!f.mes),
+    [planilla],
+  );
+  const mesesPlanilla = useMemo(() => new Set(dePlanilla.map((f) => f.mes)), [dePlanilla]);
+  const postsMes = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of posts) m.set(mesDe(p.postulado_at), (m.get(mesDe(p.postulado_at)) ?? 0) + 1);
+    return m;
+  }, [posts]);
+
   const porMes = useMemo(() => {
     const out: Record<string, Mes> = {};
     for (const k of meses) out[k] = { prop: 0, entr: 0, ingr: 0, noin: 0, proc: 0, sinv: 0 };
+    // Planilla: todos llegaron a la entrevista (la planilla arranca ahí).
+    for (const { r, mes: k } of dePlanilla) {
+      const y = out[k];
+      if (!y) continue;
+      y.prop++;
+      y.entr++;
+      if (r.estado === 'comienza') y.ingr++;
+      else if (r.estado === 'no_avanza') y.noin++;
+      else y.proc++;
+    }
     for (const f of filas) {
       const y = out[f.mes];
       if (!y) continue;
@@ -96,7 +147,7 @@ export function Metricas({ procs, movs, pais }: { procs: Proc[]; movs: Mov[]; pa
       }
     }
     return out;
-  }, [filas, meses]);
+  }, [filas, meses, dePlanilla]);
 
   const x = porMes[mes];
   const iAnt = meses.indexOf(mes) - 1;
@@ -152,7 +203,18 @@ export function Metricas({ procs, movs, pais }: { procs: Proc[]; movs: Mov[]; pa
 
   // ===== Equipo y motivos (del mes elegido) =====
   const delMes = filas.filter((f) => f.mes === mes);
-  const recs = RECRUITERS.map((r) => [r, delMes.filter((f) => f.x.recruiter === r).length, delMes.filter((f) => f.x.recruiter === r && f.ingr).length] as const);
+  const planMes = dePlanilla.filter((f) => f.mes === mes).map((f) => f.r);
+  const recs = RECRUITERS.map(
+    (r) =>
+      [
+        r,
+        delMes.filter((f) => f.x.recruiter === r).length + planMes.filter((p) => p.recruiter === r).length,
+        delMes.filter((f) => f.x.recruiter === r && f.ingr).length + planMes.filter((p) => p.recruiter === r && p.estado === 'comienza').length,
+      ] as const,
+  );
+  const esPlanilla = mesesPlanilla.has(mes);
+  const nPosts = postsMes.get(mes) ?? 0;
+  const nPostsAnt = iAnt >= 0 ? postsMes.get(meses[iAnt]) ?? 0 : null;
   const maxR = Math.max(1, ...recs.map((r) => r[1]));
   // No avanza del mes = el día en que salió, no el de la propuesta.
   const noavMes = procs.filter((p) => p.etapa === 'no_avanza' && p.etapa_desde && mesDe(p.etapa_desde) === mes);
@@ -162,7 +224,8 @@ export function Metricas({ procs, movs, pais }: { procs: Proc[]; movs: Mov[]; pa
   const totM = noavMes.length;
 
   // ===== Gráfico de barras apiladas =====
-  const W = 560, HH = 250, top = 22, base = 210, bw = 92;
+  const W = 560, HH = 250, top = 22, base = 210;
+  const bw = Math.min(92, ((W - 40) / meses.length) * 0.62);
   const tots = meses.map((m) => porMes[m].prop);
   const paso = Math.ceil(Math.max(...tots, 1) / 4 / 10) * 10 || 10;
   const techo = paso * 4;
@@ -184,21 +247,24 @@ export function Metricas({ procs, movs, pais }: { procs: Proc[]; movs: Mov[]; pa
           {x.proc + x.sinv > 0 ? ' · todavía hay procesos abiertos' : ''}
         </span>
       </div>
-      {procs.some((p) => p.importado) && (
-        <div className="sub" style={{ marginTop: 4 }}>Los cargados desde la planilla no cuentan en los meses: no tienen la fecha de la propuesta.</div>
+      {esPlanilla && (
+        <div className="sub" style={{ marginTop: 4 }}>
+          Fuente: planilla Proceso y Contratos. Cuenta a quienes entraron al proceso ese mes; la planilla no tiene tiempos ni motivos de No avanza (eso sale del tablero, desde diciembre).
+        </div>
       )}
 
       <div className="mx-sec">Volumen</div>
       <div className="mx-kpis">
         {(
           [
-            ['Propuestas enviadas', x.prop, delta(x.prop, a?.prop ?? null)],
+            ['Postulaciones (form)', nPosts, delta(nPosts, nPostsAnt)],
+            [esPlanilla ? 'Entraron al proceso' : 'Propuestas enviadas', x.prop, delta(x.prop, a?.prop ?? null)],
             ['Entrevistadas', x.entr, delta(x.entr, a?.entr ?? null)],
             ['Ingresaron', x.ingr, delta(x.ingr, a?.ingr ?? null)],
             ['Conversión (propuesta → ingreso)', `${conv.toFixed(1).replace('.', ',')}%`, delta(conv, a ? p100(a.ingr, a.prop) : null, true)],
           ] as [string, string | number, React.ReactNode][]
         ).map(([t, v, d], i) => (
-          <div key={t} className={`mx-kpi ${i === 2 ? 'on' : ''}`}>
+          <div key={t} className={`mx-kpi ${i === 3 ? 'on' : ''}`}>
             <div className="t">{t}</div>
             <div className="v">{v}</div>
             {d}
@@ -378,7 +444,9 @@ export function Metricas({ procs, movs, pais }: { procs: Proc[]; movs: Mov[]; pa
         <div className="mx-panel">
           <div className="h">Motivos de No avanza · {nombreMes(mes)}</div>
           <div className="big">{totM} <span className="sub" style={{ fontSize: 13 }}>no avanzan</span></div>
-          {mot.length === 0 && <div className="sub">Nadie salió del proceso este mes.</div>}
+          {mot.length === 0 && (
+            <div className="sub">{esPlanilla ? 'La planilla no tiene los motivos de No avanza.' : 'Nadie salió del proceso este mes.'}</div>
+          )}
           {mot.map(([t, n]) => (
             <div key={t} className="mx-item">
               <div className="r">
