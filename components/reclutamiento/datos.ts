@@ -57,6 +57,8 @@ export type Proc = {
   info_plataforma_url?: string | null;
   especializaciones_url?: string | null;
   tyc_enviado_at: string | null;
+  // El sobre de DocuSign (lo manda Talent a mano); tyc_enviado_at es el mail que avisa.
+  contrato_enviado_at?: string | null;
   tyc_firmado_at: string | null;
   dgi_recibido_at: string | null;
   dgi_link: string | null;
@@ -254,7 +256,7 @@ export const ETAPAS: Etapa[] = [
   {
     k: 'tyc',
     t: 'Términos y condiciones',
-    que: 'Firma en DocuSign: se tilda cuando llega a talent@ el aviso de sobre completado (talent@ va con copia en la plantilla). Pasar a Activar perfil no manda mail.',
+    que: 'Contrato enviado: se tilda a mano al mandar el sobre de DocuSign. Firma: por ahora a mano, cuando llega a talent@ el aviso de sobre completado. Pasar a Activar perfil no manda mail.',
     mail: null,
     mailTipo: null,
     limT: '48 h',

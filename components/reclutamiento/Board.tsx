@@ -257,6 +257,10 @@ function Tarjeta({
   } else if (x.etapa === 'tyc') {
     extra = (
       <div className="check">
+        {/* El sobre de DocuSign lo manda Talent a mano: sin este tilde no se sabe a quién ya se le mandó. */}
+        <Check on={x.contrato_enviado_at} onClick={() => tildar(x, 'contrato_enviado_at', ctx)} title="Tildalo cuando mandes el sobre de DocuSign">
+          {x.contrato_enviado_at ? 'Contrato enviado' : 'Falta enviar el contrato'}
+        </Check>
         <Check on={x.tyc_firmado_at} onClick={() => tildar(x, 'tyc_firmado_at', ctx)} title="Después se tilda solo con el aviso de DocuSign">
           {x.tyc_firmado_at ? 'Firmó en DocuSign' : 'Falta la firma'}
         </Check>
