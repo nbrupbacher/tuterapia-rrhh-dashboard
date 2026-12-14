@@ -428,7 +428,10 @@ export function FichaProceso({
             </div>
             <div className="preg">
               <span className="q">
-                Firmó en DocuSign <span className="sub">· después se tilda solo con el aviso de sobre completado</span>
+                Firmó y datos OK{' '}
+                <span className="sub">
+                  · firmó en DocuSign y revisaste que nombre, documento, {x.pais === 'UY' ? 'RUT' : 'CUIT'} y mail coincidan con Info plataforma
+                </span>
               </span>
               <span className="ev">
                 <button className={x.tyc_firmado_at ? 'on g' : ''} onClick={() => tildar(x, 'tyc_firmado_at', ctx)}>
@@ -437,8 +440,8 @@ export function FichaProceso({
               </span>
             </div>
             <div className="nota-mail" style={{ marginTop: 6 }}>
-              La firma se va a detectar con el aviso de DocuSign que llega a talent@ (va con copia en la plantilla). La comparación de datos
-              (nombre, documento, {x.pais === 'UY' ? 'RUT' : 'CUIT'}, mail) contra Info plataforma se controla a mano por ahora. Los datos bancarios no se traen a la Matrix.
+              Un solo tilde para las dos cosas, así no se pasa por alto el control: la firma se ve en el aviso de sobre completado que llega a
+              talent@, y los datos se comparan a mano con Info plataforma (Ver Info plataforma, en Entrevista). Los datos bancarios no se traen a la Matrix.
             </div>
           </div>
         )}
