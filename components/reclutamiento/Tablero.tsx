@@ -411,7 +411,15 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
       {vista === 'tablero' && (
         <Board procs={procsPais} pais={pais} entrevs={entrevs} resps={resps} citas={citas} ctx={ctx} />
       )}
-      {vista === 'metricas' && <Metricas procs={procsPais} movs={movs} pais={pais} />}
+      {vista === 'metricas' && (
+        <Metricas
+          procs={procsPais}
+          movs={movs}
+          pais={pais}
+          planilla={base.procs.filter((r) => pais === 'T' || r.pais === pais)}
+          posts={posts.filter((p) => (p.pais === 'AR' || p.pais === 'UY') && (pais === 'T' || p.pais === pais))}
+        />
+      )}
 
       {procFicha && (
         <FichaProceso
