@@ -35,6 +35,10 @@ estuvieron (`bajas_historicas`, `perfiles_plataforma`) y los mínimos
    Belu) y por país.
 3. **Métricas.** Volumen, qué pasó con cada propuesta mes a mes, tiempos,
    por recruiter y motivos de No avanza.
+   Arranca en octubre 2026. Octubre y noviembre salen de la planilla Proceso
+   y Contratos (quienes entraron al proceso, por recruiter y resultado) y de
+   las postulaciones del form; desde diciembre, del tablero. Tiempos y
+   motivos solo existen desde el tablero.
 
 Arriba de todo, en cualquier vista: **buscador** por nombre, mail o
 teléfono, sin tildes ni mayúsculas. Busca en la bandeja, el tablero y lo
