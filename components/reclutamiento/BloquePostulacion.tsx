@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getSupabase } from '@/lib/supabase';
-import { TEXTO_HISTORIAL, TEXTO_MOTIVO_BAJA, type Cruce, type Postulacion } from '@/lib/reclutamiento';
+import { TEXTO_HISTORIAL, TEXTO_MOTIVO_BAJA, docFiscal, type Cruce, type Postulacion } from '@/lib/reclutamiento';
 import { MIN, drivePreview, esLink, fecha, primerLink } from './datos';
 
 // Las respuestas largas (disponibilidad, CV, video…) se traen al abrir: con
@@ -116,6 +116,7 @@ export function BloquePostulacion({ p, c }: { p: Postulacion; c: Cruce | undefin
   const h = c ? textoHistorial(c) : null;
   const vals = [p.titulo, p.proceso_personal, p.experiencia_clinica, p.supervision, p.diez_horas];
   const claves = ['Título', 'Proceso personal', 'Experiencia clínica', 'Supervisión', '10 horas'];
+  const fiscal = docFiscal(p);
   return (
     <div className="f-body">
       <div>
@@ -154,6 +155,21 @@ export function BloquePostulacion({ p, c }: { p: Postulacion; c: Cruce | undefin
                 </div>
               );
             })}
+            {(p.pais === 'AR' || p.pais === 'UY') && (
+              <div>
+                <span>{p.pais === 'UY' ? 'Unipersonal (RUT)' : 'Monotributo (CUIT)'}</span>
+                {fiscal.ok ? (
+                  <span className="ok">Sí</span>
+                ) : fiscal.ok === null ? (
+                  <span className="na">Sin responder</span>
+                ) : (
+                  // Lo que escribió, tal cual: "no tengo", "en trámite" o el DNI en vez del número.
+                  <span className="no" title={`No es un ${p.pais === 'UY' ? 'RUT (12 dígitos)' : 'CUIT (11 dígitos)'}`} style={{ textAlign: 'right' }}>
+                    {/\d/.test(fiscal.txt) && fiscal.txt.replace(/\D/g, '').length >= 6 ? `No es ${p.pais === 'UY' ? 'RUT' : 'CUIT'}: ${fiscal.txt}` : fiscal.txt.length > 60 ? `${fiscal.txt.slice(0, 60)}…` : fiscal.txt}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
         <div className="bloque">

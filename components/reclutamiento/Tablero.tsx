@@ -265,6 +265,29 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   );
   const procsPais = useMemo(() => procs.filter((x) => pais === 'T' || x.pais === pais), [procs, pais]);
 
+  // Modalidad y ubicación, del form de Requisitos: para buscar perfiles cuando
+  // hace falta gente presencial en una zona. Filtran Para revisar y el tablero
+  // (no Métricas). Ubicación es texto libre: busca lo que escribieron.
+  const [modalidad, setModalidad] = useState('');
+  const [ubicacion, setUbicacion] = useState('');
+  const filtraPost = useCallback(
+    (p: Postulacion | undefined) => {
+      if (!modalidad && !norm(ubicacion.trim())) return true;
+      if (!p) return false;
+      if (modalidad && !norm(p.modalidad ?? '').startsWith(norm(modalidad))) return false;
+      const u = norm(ubicacion.trim());
+      return !u || norm(p.zona ?? '').includes(u);
+    },
+    [modalidad, ubicacion],
+  );
+  const postsFiltro = useMemo(() => postsPais.filter((p) => filtraPost(p)), [postsPais, filtraPost]);
+  const postPorId = useMemo(() => new Map(posts.map((p) => [p.id, p])), [posts]);
+  // Los importados de la planilla no tienen postulación: con filtro no aparecen.
+  const procsFiltro = useMemo(
+    () => procsPais.filter((x) => filtraPost(x.postulacion_id ? postPorId.get(x.postulacion_id) : undefined)),
+    [procsPais, filtraPost, postPorId],
+  );
+
   const ctx: Ctx = {
     userEmail,
     toast,
@@ -368,6 +391,24 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
             </button>
           ))}
         </nav>
+        {vista !== 'metricas' && (
+          <div className="filtros-pos">
+            <select className="inp" value={modalidad} onChange={(e) => setModalidad(e.target.value)} aria-label="Modalidad de atención">
+              <option value="">Toda modalidad</option>
+              <option value="Ambos">Ambas</option>
+              <option value="Online">Online</option>
+              <option value="Presencial">Presencial</option>
+            </select>
+            <input
+              className="inp"
+              type="search"
+              placeholder="Ubicación (barrio, ciudad…)"
+              aria-label="Ubicación"
+              value={ubicacion}
+              onChange={(e) => setUbicacion(e.target.value)}
+            />
+          </div>
+        )}
         <div className="buscar">
           <input
             className="inp"
@@ -412,7 +453,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
 
       {vista === 'revision' && (
         <Bandeja
-          posts={postsPais}
+          posts={postsFiltro}
           cruces={cruces}
           decision={decision}
           consultas={consultas}
@@ -431,7 +472,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
         />
       )}
       {vista === 'tablero' && (
-        <Board procs={procsPais} pais={pais} entrevs={entrevs} resps={resps} citas={citas} ctx={ctx} />
+        <Board procs={procsFiltro} pais={pais} entrevs={entrevs} resps={resps} citas={citas} ctx={ctx} />
       )}
       {vista === 'metricas' && (
         <Metricas

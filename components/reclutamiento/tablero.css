@@ -196,6 +196,9 @@
 
 /* ===== Buscador ===== */
 .rt .buscar { position: relative; margin-left: auto; }
+.rt .filtros-pos { display: flex; gap: 6px; margin-left: auto; }
+.rt .filtros-pos input { width: 170px; }
+.rt .filtros-pos + .buscar { margin-left: 0; }
 .rt .buscar input { width: 260px; max-width: 60vw; }
 .rt .q-res { position: absolute; right: 0; top: calc(100% + 4px); width: 360px; max-width: 90vw; background: var(--bg2); border: 1px solid var(--bd2); border-radius: 9px; padding: 4px; z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
 .rt .q-res button { width: 100%; text-align: left; background: none; border: 0; color: var(--t); border-radius: 7px; padding: 7px 9px; cursor: pointer; display: grid; gap: 2px; }
