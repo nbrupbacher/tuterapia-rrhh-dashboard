@@ -21,8 +21,12 @@ estuvieron (`bajas_historicas`, `perfiles_plataforma`) y los mínimos
 ## Tres vistas
 
 1. **Para revisar.** Las postulaciones del form de Requisitos que todavía no
-   se decidieron. La Matrix propone avanzar o no según los 5 mínimos y el
-   historial. Botones: **Orne**, **Belu** (avanza y queda como su recruiter)
+   se decidieron. La Matrix propone avanzar o no según los mínimos y el
+   historial. Entre los mínimos está el CUIT (AR) / RUT (UY): es la pregunta
+   del monotributo / la unipersonal (antes se preguntaba "¿tenés?" y decían
+   que sí sin tenerlo). Un número del largo justo (11 / 12 dígitos) es Sí; si
+   escribió otra cosa, se muestra en rojo lo que puso y no cumple.
+   Botones: **Orne**, **Belu** (avanza y queda como su recruiter)
    o **No avanza** con motivo de la lista y comentario opcional. Atajos
    O / B / N, J / K para moverse.
    **Ya resueltas** (cuarta tarjeta): las que no tienen decisión en la Matrix
@@ -45,6 +49,11 @@ estuvieron (`bajas_historicas`, `perfiles_plataforma`) y los mínimos
    y Contratos (quienes entraron al proceso, por recruiter y resultado) y de
    las postulaciones del form; desde diciembre, del tablero. Tiempos y
    motivos solo existen desde el tablero.
+
+Al lado del buscador, en Para revisar y el tablero: **modalidad** (Ambas /
+Online / Presencial) y **ubicación** (texto libre sobre "¿Dónde atiendes
+presencial?"). Filtran las dos vistas, no Métricas. Con filtro, los
+importados de la planilla (sin postulación) no aparecen.
 
 Arriba de todo, en cualquier vista: **buscador** por nombre, mail o
 teléfono, sin tildes ni mayúsculas. Busca en la bandeja, el tablero y lo

@@ -206,6 +206,23 @@ const esSi = (v: string | null | undefined) => normalizar(v).startsWith('s');
 const esNo = (v: string | null | undefined) => normalizar(v).startsWith('no');
 
 /**
+ * CUIT (AR) / RUT (UY): es la pregunta del monotributo / la unipersonal. Antes
+ * se preguntaba "¿tenés?" y decían que sí sin tenerlo; por eso el form pide
+ * directamente el número. Un número del largo justo cuenta como que lo tiene;
+ * texto ("no tengo", "en trámite") o un número de otro largo (el DNI o la
+ * cédula en vez del CUIT/RUT) no. Vacío no frena: es de antes de la pregunta.
+ */
+export function docFiscal(p: Pick<Postulacion, 'pais' | 'cuit'>): { ok: boolean | null; txt: string } {
+  const txt = String(p.cuit ?? '').trim();
+  if (!txt) return { ok: null, txt };
+  const dig = txt.replace(/\D/g, '');
+  const largo = p.pais === 'UY' ? 12 : p.pais === 'AR' ? 11 : 0;
+  // Chile u otro: no hay regla, no frena.
+  if (!largo) return { ok: null, txt };
+  return { ok: dig.length === largo, txt };
+}
+
+/**
  * Mínimos excluyentes del form. Los cuatro primeros tienen que ser "Sí". El de
  * las 10 horas se agregó después: si está vacío (respuestas viejas) no frena;
  * si dice que no, sí.
@@ -217,6 +234,7 @@ export function minimos(p: Postulacion): string[] {
   if (!esSi(p.experiencia_clinica)) faltan.push('Experiencia clínica');
   if (!esSi(p.supervision)) faltan.push('Supervisión');
   if (esNo(p.diez_horas)) faltan.push('10 horas');
+  if (docFiscal(p).ok === false) faltan.push(p.pais === 'UY' ? 'RUT' : 'CUIT');
   return faltan;
 }
 

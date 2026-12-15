@@ -401,7 +401,7 @@ export function propuesta(p: Postulacion, c: Cruce): Propone {
   if (c.decisionPrevia?.decision === 'no_avanza') mirar.push('Ya se postuló y no avanzó: mirar qué cambió.');
   if (c.proceso && c.procesoPor === 'mail') mirar.push('Ya figura en la planilla Proceso y Contratos: puede que ya le hayan mandado la propuesta.');
   const sinHist = c.historial === 'nuevo' && !c.previas.length;
-  return { k: 'g', t: 'Propone: avanza', razones: [`Cumple los 5 mínimos${mirar.length || !sinHist ? '.' : ' y no tiene historial.'}`], mirar };
+  return { k: 'g', t: 'Propone: avanza', razones: [`Cumple los mínimos${mirar.length || !sinHist ? '.' : ' y no tiene historial.'}`], mirar };
 }
 
 // ===== Bandeja: postulaciones que ya tienen resultado =====
