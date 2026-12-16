@@ -149,6 +149,13 @@ export async function POST(request: Request) {
         continue;
       }
 
+      // El mismo evento ya anotado desde la otra agenda: es que una recruiter
+      // invitó a la otra a su entrevista, no una reserva nueva (pasó el 16/12:
+      // sumaba un ↻ que no existía).
+      const { data: otra, error: eo } = await sb.from('reclu_citas').select('id').eq('event_id', ev.id).neq('cuenta', cuenta).limit(1);
+      if (eo) throw new Error(eo.message);
+      if (otra?.length) continue;
+
       const p = buscar(procs as Proc[], ev);
       if (!p) {
         cuenta_.sin_persona++;
