@@ -201,8 +201,22 @@ avisa a la Matrix cada 5 minutos:
   de la ficha) y ese cambio no suma al ↻ del postulante
   (`reclu_citas.cancelada_por`, y `por` en cada cambio del historial).
 - **Si una recruiter invita a la otra** a su entrevista, el evento aparece en
-  las dos agendas con el mismo id. Cuenta una sola vez: la segunda agenda no
-  anota una reserva nueva (antes sumaba un ↻ falso, pasó el 16/12).
+  las dos agendas con el mismo id. Cuenta una sola vez para el ↻ (antes sumaba
+  uno falso, pasó el 16/12). La cita de la segunda agenda se anota solo para
+  el aviso de abajo; no mueve ni cambia el proceso.
+
+## Pasar el proceso
+
+Cuando una tiene la agenda llena se pasan entrevistas. En la ficha, al lado
+de la recruiter, **"Pasar a Belu / Orne"** (con un por qué opcional). Cambia
+la recruiter del proceso (y con ella los mails que salen después) y queda en
+el historial: "Pasó de Orne a Belu · quién". No es un cambio de etapa: no
+cuenta en Métricas.
+
+Si la otra quedó invitada a la entrevista, la tarjeta muestra **"👥 Belu
+también está en la entrevista"** con "Pasar a Belu" o "Sigue con Orne" (solo
+acompaña; apaga el aviso). Nunca se pasa solo. "Hecha con" en la evaluación
+dice quién tenía el proceso cuando se completó.
 - Solo cuentan los eventos con "Entrevista" en el título. No se guarda el
   mail ni el nombre con que reservó, solo la cita.
 - El mail de confirmación lo manda Google desde la cuenta de la agenda (para
