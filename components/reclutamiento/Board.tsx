@@ -26,6 +26,7 @@ import {
 import type { Ctx } from './Tablero';
 import { AvisoRespuesta } from './Respuestas';
 import { AvisoCancelacion, Reprog } from './Citas';
+import { AvisoInvitada } from './Traspaso';
 
 const FINALES: EtapaK[] = ['comenzo', 'no_avanza'];
 const orden = (k: EtapaK) => ETAPAS.findIndex((e) => e.k === k);
@@ -338,6 +339,7 @@ function Tarjeta({
         {x.importado && <span title="Cargado desde la planilla Proceso y Contratos">planilla</span>}
       </div>
       <AvisoCancelacion citas={citas} ctx={ctx} />
+      <AvisoInvitada x={x} citas={citas} ctx={ctx} />
       <AvisoRespuesta procesoId={x.id} resps={resps} ctx={ctx} />
       {uy && faltaDgi(x) && x.etapa !== 'propuesta' && <span className="tagdgi">Falta comprobante DGI</span>}
       {extra}

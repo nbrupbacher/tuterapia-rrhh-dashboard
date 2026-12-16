@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { PaisFilter } from '@/lib/types';
 import type { Postulacion, ProcesoRow } from '@/lib/reclutamiento';
-import { ETAPA, MOTIVOS, ORDEN, RECRUITERS, type EtapaK, type Mov, type Proc } from './datos';
+import { ETAPA, esTraspaso, MOTIVOS, ORDEN, RECRUITERS, type EtapaK, type Mov, type Proc } from './datos';
 
 /**
  * Métricas del tablero. Todo sale de reclu_procesos + reclu_movimientos (el
@@ -86,6 +86,8 @@ export function Metricas({
   const movsPor = useMemo(() => {
     const m = new Map<string, Mov[]>();
     for (const x of movs) {
+      // Pasar el proceso a la otra recruiter no es un cambio de etapa.
+      if (esTraspaso(x)) continue;
       const l = m.get(x.proceso_id) ?? [];
       l.push(x);
       m.set(x.proceso_id, l);

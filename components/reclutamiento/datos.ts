@@ -686,3 +686,56 @@ export function drivePreview(url: string | null | undefined): string | null {
 
 export const esLink = (s: string | null | undefined) => /^https?:\/\//i.test(String(s ?? '').trim());
 export const primerLink = (s: string) => s.trim().split(/[\s,]+/)[0];
+
+// ===== Pasar el proceso a la otra recruiter =====
+// Cuando una tiene la agenda llena se pasan entrevistas (la invita al evento).
+// El proceso pasa con un botón y queda en el historial como un movimiento sin
+// cambio de etapa (de_etapa = a_etapa), con el motivo "Pasó de X a Y".
+
+export const esTraspaso = (m: Pick<Mov, 'de_etapa' | 'a_etapa'>) => m.de_etapa != null && m.de_etapa === m.a_etapa;
+
+const TRASPASO = /^Pasó de (\S+) a (\S+)/;
+
+/** Quién tenía el proceso en un momento dado (para "Hecha con" de la entrevista). */
+export function recruiterEn(x: Pick<Proc, 'recruiter'>, movs: Mov[], t: string): string {
+  const despues = movs
+    .filter((m) => esTraspaso(m) && m.created_at > t)
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))[0];
+  return (despues && TRASPASO.exec(despues.motivo ?? '')?.[1]) || x.recruiter;
+}
+
+/**
+ * La otra recruiter está invitada a la entrevista: el mismo evento apareció
+ * también en su agenda. Devuelve esa cita (para poder apagar el aviso con
+ * "Sigue con X") o null.
+ */
+export function otraInvitada(x: Pick<Proc, 'recruiter'>, citas: CitaRow[]): CitaRow | null {
+  const primeras = new Set(citasUnicas(citas).map((c) => c.id));
+  return (
+    citas.find((c) => !primeras.has(c.id) && c.estado === 'reservada' && c.recruiter !== x.recruiter && !c.vista_at) ?? null
+  );
+}
+
+/** "Sigue con X": la otra solo acompaña, se apaga el aviso. */
+export async function ignorarInvitada(c: CitaRow, userEmail: string): Promise<CitaRow> {
+  const ahora = new Date().toISOString();
+  const { error } = await getSupabase().from('reclu_citas').update({ vista_at: ahora, vista_por: userEmail }).eq('id', c.id);
+  if (error) throw new Error(`No se pudo guardar: ${error.message}`);
+  return { ...c, vista_at: ahora };
+}
+
+export async function pasarRecruiter(x: Proc, a: string, nota: string, userEmail: string): Promise<Proc> {
+  const sb = getSupabase();
+  const { data, error } = await sb
+    .from('reclu_procesos')
+    .update({ recruiter: a, actualizado_por: userEmail })
+    .eq('id', x.id)
+    .eq('recruiter', x.recruiter)
+    .select('*');
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Conflicto('Alguien la cambió recién. Se recargó el tablero: fijate con quién quedó.');
+  const motivo = `Pasó de ${x.recruiter} a ${a}${nota.trim() ? `: ${nota.trim()}` : ''}`;
+  const { error: em } = await sb.from('reclu_movimientos').insert({ proceso_id: x.id, de_etapa: x.etapa, a_etapa: x.etapa, motivo, hecho_por: userEmail });
+  if (em) throw new Error(`Se pasó, pero no quedó en el historial: ${em.message}`);
+  return data[0] as Proc;
+}

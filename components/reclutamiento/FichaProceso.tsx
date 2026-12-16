@@ -14,9 +14,11 @@ import {
   TEXTO_MAIL,
   dias,
   esLink,
+  esTraspaso,
   faltaDgi,
   fecha,
   guardarEntrevista,
+  recruiterEn,
   sugerida,
   textoFirma,
   type EtapaK,
@@ -30,6 +32,7 @@ import {
 import type { Ctx } from './Tablero';
 import { AvisoRespuesta, ListaRespuestas } from './Respuestas';
 import { AvisoCancelacion, HistorialCitas, Reprog } from './Citas';
+import { AvisoInvitada, BotonPasar } from './Traspaso';
 
 const VACIA = (id: string): Entrev => ({
   proceso_id: id,
@@ -192,6 +195,7 @@ export function FichaProceso({
               <span className="sub">
                 {x.recruiter} · {d == null ? 'sin fecha de etapa' : d === 0 ? 'hoy' : `${d} días en esta etapa`}
               </span>
+              {!['comenzo', 'no_avanza'].includes(x.etapa) && <BotonPasar x={x} ctx={ctx} />}
             </div>
           </div>
           <button ref={cerrarRef} className="cerrar" onClick={ctx.cerrarFicha}>Cerrar ✕</button>
@@ -367,7 +371,7 @@ export function FichaProceso({
             {evHecha ? (
               <>
                 <div className="sub">
-                  Hecha con {x.recruiter} · {cuenta[0]} Bien · {cuenta[1]} A revisar · {cuenta[2]} Mal · sugerida: {s.t}
+                  Hecha con {entrev ? recruiterEn(x, movs, entrev.updated_at) : x.recruiter} · {cuenta[0]} Bien · {cuenta[1]} A revisar · {cuenta[2]} Mal · sugerida: {s.t}
                 </div>
                 <div className="fila" style={{ marginTop: 8 }}>
                   <button className="btn" onClick={() => setVerEval((v) => !v)}>{verEval ? 'Ocultar evaluación' : 'Ver evaluación completa'}</button>
@@ -573,6 +577,7 @@ export function FichaProceso({
         <div className="sec">
           <h3>Mails</h3>
           <AvisoCancelacion citas={citas} ctx={ctx} />
+          <AvisoInvitada x={x} citas={citas} ctx={ctx} />
           <AvisoRespuesta procesoId={x.id} resps={resps} ctx={ctx} />
           {mails.length === 0 ? (
             <div className="sub">Todavía no se anotó ningún mail.</div>
@@ -621,11 +626,18 @@ export function FichaProceso({
                 .map((m) => (
                   <li key={m.id}>
                     <span className="mono">{fecha(m.created_at, true)}</span> ·{' '}
-                    <b>
-                      {m.de_etapa ? `${ETAPA[m.de_etapa as EtapaK]?.t ?? m.de_etapa} → ` : ''}
-                      {ETAPA[m.a_etapa as EtapaK]?.t ?? m.a_etapa}
-                    </b>
-                    {m.motivo && ` · ${m.motivo}`} · {m.hecho_por}
+                    {esTraspaso(m) ? (
+                      <b>{m.motivo}</b>
+                    ) : (
+                      <>
+                        <b>
+                          {m.de_etapa ? `${ETAPA[m.de_etapa as EtapaK]?.t ?? m.de_etapa} → ` : ''}
+                          {ETAPA[m.a_etapa as EtapaK]?.t ?? m.a_etapa}
+                        </b>
+                        {m.motivo && ` · ${m.motivo}`}
+                      </>
+                    )}{' '}
+                    · {m.hecho_por}
                   </li>
                 ))}
             </ul>
