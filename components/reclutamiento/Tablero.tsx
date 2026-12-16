@@ -89,6 +89,8 @@ export type Ctx = {
   respuestasVistas: (procesoId: string, cuando: string) => void;
   // Apaga en pantalla el aviso de cancelación de una cita.
   citaVista: (citaId: string, cuando: string) => void;
+  // Reemplaza una cita en pantalla (después de marcar "Fue la reclu").
+  setCita: (c: CitaRow) => void;
   abrirFicha: (id: string, pedirMotivo?: boolean) => void;
   cerrarFicha: () => void;
 };
@@ -164,7 +166,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
   const leerRespuestas = useCallback(async () => {
     const [r, c] = await Promise.all([
       leerTodo<RespRow>('reclu_respuestas', 'id,proceso_id,pais,thread_id,recibida_at,con_adjunto,rebote,vista_at,vista_por', 'recibida_at').catch(() => null),
-      leerTodo<CitaRow>('reclu_citas', 'id,proceso_id,recruiter,inicio,estado,historial,cancelada_at,vista_at,created_at,updated_at', 'created_at').catch(() => null),
+      leerTodo<CitaRow>('reclu_citas', '*', 'created_at').catch(() => null),
     ]);
     if (r) setResps(r);
     if (c) {
@@ -310,6 +312,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
       setProcs((prev) => prev.map((x) => (x.id === p.id ? p : x)));
     },
     citaVista: (id, cuando) => setCitas((prev) => prev.map((c) => (c.id === id ? { ...c, vista_at: cuando } : c))),
+    setCita: (cita) => setCitas((prev) => prev.map((c) => (c.id === cita.id ? cita : c))),
     respuestasVistas: (id, cuando) =>
       setResps((prev) => prev.map((r) => (r.proceso_id === id && !r.vista_at ? { ...r, vista_at: cuando, vista_por: userEmail ?? null } : r))),
     abrirFicha: (id, pedirMotivo = false) => setFicha({ id, pedirMotivo }),

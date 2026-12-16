@@ -196,6 +196,13 @@ avisa a la Matrix cada 5 minutos:
 - **Cancelación:** aviso "❌ Canceló la entrevista" en la tarjeta hasta que
   alguien aprieta Visto o la persona vuelve a reservar. No se la mueve de
   etapa: Talent decide.
+- **Quién cambió o canceló:** Calendar no lo dice. Si fue la recruiter, lo
+  marca con **"Fue la reclu"** (en el aviso de cancelación y en el historial
+  de la ficha) y ese cambio no suma al ↻ del postulante
+  (`reclu_citas.cancelada_por`, y `por` en cada cambio del historial).
+- **Si una recruiter invita a la otra** a su entrevista, el evento aparece en
+  las dos agendas con el mismo id. Cuenta una sola vez: la segunda agenda no
+  anota una reserva nueva (antes sumaba un ↻ falso, pasó el 16/12).
 - Solo cuentan los eventos con "Entrevista" en el título. No se guarda el
   mail ni el nombre con que reservó, solo la cita.
 - El mail de confirmación lo manda Google desde la cuenta de la agenda (para

@@ -598,7 +598,7 @@ export function FichaProceso({
               <h3 style={{ marginTop: 10 }}>
                 Agenda <Reprog citas={citas} />
               </h3>
-              <HistorialCitas citas={citas} />
+              <HistorialCitas citas={citas} ctx={ctx} />
             </>
           )}
           {resps.length > 0 && (
