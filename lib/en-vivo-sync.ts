@@ -1,4 +1,5 @@
 import type { Connection, RowDataPacket } from 'mysql2/promise';
+import { perfilFila, type PerfilFila } from '@/lib/perfiles-plataforma';
 
 /**
  * Lectura diaria de MySQL para la solapa En vivo.
@@ -28,6 +29,9 @@ import type { Connection, RowDataPacket } from 'mysql2/promise';
  *   realizadas de pacientes que están en sus primeras 4 semanas con ese
  *   psicólogo/a, contadas desde su 1ª sesión realizada con él/ella. Es la
  *   parte "nuevos" de la tendencia (lib/en-vivo-tendencia.ts).
+ * - Perfiles (`perfiles`, 2026-12-16): número, país, nombre y mail de los
+ *   activos, para `perfiles_plataforma`. Sin eso un alta nueva quedaba sin
+ *   nombre en la Matrix hasta el próximo export a mano.
  */
 
 export const LOCAL_OFFSET_HOURS = 3;
@@ -121,7 +125,7 @@ const TERAPEUTA_AR_UY = `l.tipo = 2 AND l.paisDominio IN ('AR', 'UY')`;
 export async function leerEnVivo(
   conn: Connection,
   ventana: Ventana,
-): Promise<{ diario: FilaDiario[]; terapeutas: FilaTerapeuta[] }> {
+): Promise<{ diario: FilaDiario[]; terapeutas: FilaTerapeuta[]; perfiles: PerfilFila[] }> {
   const desdeUtc = inicioUtc(ventana.desde);
   const hastaUtc = finUtc(ventana.hasta);
   const mesUtc = inicioUtc(ventana.inicioMes);
@@ -177,7 +181,7 @@ export async function leerEnVivo(
 
   // 3. Terapeutas activos, con horas por semana.
   const [base] = await conn.query<RowDataPacket[]>(
-    `SELECT l.id AS tid, l.paisDominio AS pais, t.horas_disp
+    `SELECT l.id AS tid, l.paisDominio AS pais, l.email, CONCAT_WS(' ', t.nombre, t.apellido) AS nombre, t.horas_disp
        FROM login l
        JOIN terapeutas t ON t.id_login = l.id
       WHERE ${TERAPEUTA_AR_UY} AND l.active = 1`,
@@ -280,5 +284,9 @@ export async function leerEnVivo(
     (f) => f.realizadas + f.agendadas + f.sin_confirmar + f.canceladas > 0,
   );
 
-  return { diario: filasDiario, terapeutas };
+  const perfiles = base
+    .map((b) => perfilFila(b.tid, b.pais, b.nombre, b.email))
+    .filter((p): p is PerfilFila => p !== null);
+
+  return { diario: filasDiario, terapeutas, perfiles };
 }

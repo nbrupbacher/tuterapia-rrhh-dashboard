@@ -4,6 +4,7 @@ import { withMysql } from '@/lib/mysql';
 import { isCronAuthorized } from '@/lib/cron-auth';
 import { calcularVentana, diaLocal, leerEnVivo } from '@/lib/en-vivo-sync';
 import { derivarAutomaticas, guardarAlertas, leerAlertas } from '@/lib/en-vivo-alertas';
+import { guardarPerfiles } from '@/lib/perfiles-plataforma';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,10 +25,12 @@ export const maxDuration = 60;
  * Cada corrida, buena o mala, deja una fila en `en_vivo_sync`: de ahí sale el
  * "Datos al" de la pantalla.
  *
- * Después, aparte, actualiza `alertas_vivo` (lib/en-vivo-alertas.ts) y deriva
- * a CX las B y C nuevas del día. Va segundo y con su propio try: si las
- * alertas fallan o tardan de más, los números de la solapa ya quedaron
- * guardados.
+ * Después, cada cosa con su propio try (si falla, los números de la solapa ya
+ * quedaron guardados):
+ * - nombre y mail de los activos en `perfiles_plataforma`
+ *   (lib/perfiles-plataforma.ts), para que un alta nueva no quede sin nombre;
+ * - `alertas_vivo` (lib/en-vivo-alertas.ts), y deriva a CX las B y C nuevas
+ *   del día.
  */
 export async function GET(request: Request) {
   if (!isCronAuthorized(request)) {
@@ -42,7 +45,7 @@ export async function GET(request: Request) {
 
   try {
     const ventana = calcularVentana();
-    const { diario, terapeutas } = await withMysql((conn) => leerEnVivo(conn, ventana));
+    const { diario, terapeutas, perfiles } = await withMysql((conn) => leerEnVivo(conn, ventana));
 
     const { error } = await sb.rpc('en_vivo_reemplazar', {
       p_desde: ventana.desde,
@@ -54,6 +57,15 @@ export async function GET(request: Request) {
 
     const ms = Date.now() - t0;
     await sb.from('en_vivo_sync').insert({ ok: true, filas_diario: diario.length, terapeutas: terapeutas.length, ms });
+
+    let perfilesGuardados: number | string;
+    try {
+      await guardarPerfiles(sb, perfiles);
+      perfilesGuardados = perfiles.length;
+    } catch (e) {
+      perfilesGuardados = e instanceof Error ? e.message : 'error desconocido';
+      console.error('[cron/en-vivo] perfiles falló', e);
+    }
 
     let alertas: Record<string, number | string> | string;
     try {
@@ -72,6 +84,7 @@ export async function GET(request: Request) {
       filas_diario: diario.length,
       terapeutas: terapeutas.length,
       ms,
+      perfiles: perfilesGuardados,
       alertas,
       ms_total: Date.now() - t0,
     });
