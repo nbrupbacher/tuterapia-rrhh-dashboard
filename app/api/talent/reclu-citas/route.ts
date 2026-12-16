@@ -151,10 +151,18 @@ export async function POST(request: Request) {
 
       // El mismo evento ya anotado desde la otra agenda: es que una recruiter
       // invitó a la otra a su entrevista, no una reserva nueva (pasó el 16/12:
-      // sumaba un ↻ que no existía).
-      const { data: otra, error: eo } = await sb.from('reclu_citas').select('id').eq('event_id', ev.id).neq('cuenta', cuenta).limit(1);
+      // sumaba un ↻ que no existía). Se anota la cita de esta agenda para el
+      // aviso "también está en la entrevista" (el front cuenta una sola por
+      // evento), pero no se mueve ni se toca el proceso.
+      const { data: otra, error: eo } = await sb.from('reclu_citas').select('proceso_id').eq('event_id', ev.id).neq('cuenta', cuenta).limit(1);
       if (eo) throw new Error(eo.message);
-      if (otra?.length) continue;
+      if (otra?.length) {
+        const { error: ed } = await sb
+          .from('reclu_citas')
+          .upsert({ proceso_id: otra[0].proceso_id, cuenta, recruiter, event_id: ev.id, inicio }, { onConflict: 'cuenta,event_id', ignoreDuplicates: true });
+        if (ed) throw new Error(ed.message);
+        continue;
+      }
 
       const p = buscar(procs as Proc[], ev);
       if (!p) {
