@@ -132,25 +132,75 @@ export type RespRow = {
 export type CitaRow = {
   id: string;
   proceso_id: string;
+  // El mismo evento de Calendar: si una recruiter invita a la otra, aparece en
+  // las dos agendas con el mismo id (pasó con Rocío Toledo, 16/12).
+  event_id?: string;
   recruiter: string;
   inicio: string;
   estado: 'reservada' | 'cancelada';
-  historial: { inicio: string; cambio_at: string }[];
+  // `por`: la recruiter, si el cambio lo hizo ella y no el postulante (lo
+  // marca a mano: Calendar no dice quién movió el evento).
+  historial: { inicio: string; cambio_at: string; por?: string | null }[];
   cancelada_at: string | null;
+  cancelada_por?: string | null;
   vista_at: string | null;
   created_at: string;
   updated_at: string;
 };
 
 /** Cuántas veces cambió la entrevista: citas nuevas después de la primera más cada cambio de hora. */
+/**
+ * Una cita por evento: si Orne invita a Belu a su entrevista (o al revés), el
+ * script de la otra agenda la anotaba como una reserva nueva y sumaba un ↻
+ * que no existía. Queda la primera, la de la agenda donde se reservó.
+ */
+export function citasUnicas(citas: CitaRow[]): CitaRow[] {
+  const vistos = new Set<string>();
+  return citas
+    .slice()
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+    .filter((c) => {
+      if (!c.event_id) return true;
+      if (vistos.has(c.event_id)) return false;
+      vistos.add(c.event_id);
+      return true;
+    });
+}
+
 export function reprogramaciones(citas: CitaRow[]): number {
   if (!citas.length) return 0;
-  return citas.length - 1 + citas.reduce((n, c) => n + (c.historial?.length ?? 0), 0);
+  // Solo los cambios del postulante: los que hizo la recruiter no le juegan en contra.
+  const orden = citasUnicas(citas);
+  let n = 0;
+  orden.forEach((c, i) => {
+    const prev = orden[i - 1];
+    // Volver a reservar después de cancelar cuenta como cambio, salvo que la cancelación fuera de la recruiter.
+    if (prev && !(prev.estado === 'cancelada' && prev.cancelada_por)) n++;
+    n += (c.historial ?? []).filter((h) => !h.por).length;
+  });
+  return n;
+}
+
+/** "Fue la reclu" en un cambio de hora (o deshacerlo con null). */
+export async function marcarCambioReclu(c: CitaRow, i: number, por: string | null): Promise<CitaRow> {
+  const historial = (c.historial ?? []).map((h, j) => (j === i ? { ...h, por } : h));
+  const { error } = await getSupabase().from('reclu_citas').update({ historial }).eq('id', c.id);
+  if (error) throw new Error(`No se pudo guardar: ${error.message}`);
+  return { ...c, historial };
+}
+
+/** "Fue la reclu" en una cancelación: también apaga el aviso, ya lo sabe. */
+export async function marcarCancelacionReclu(c: CitaRow, por: string | null, userEmail: string): Promise<CitaRow> {
+  const ahora = new Date().toISOString();
+  const cambios = por ? { cancelada_por: por, vista_at: c.vista_at ?? ahora, vista_por: userEmail } : { cancelada_por: null };
+  const { error } = await getSupabase().from('reclu_citas').update(cambios).eq('id', c.id);
+  if (error) throw new Error(`No se pudo guardar: ${error.message}`);
+  return { ...c, cancelada_por: por, vista_at: por ? c.vista_at ?? ahora : c.vista_at };
 }
 
 /** Aviso de cancelación: la última cita está cancelada y nadie lo vio. */
 export function cancelacionSinVer(citas: CitaRow[]): CitaRow | null {
-  const ult = citas.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).pop();
+  const ult = citasUnicas(citas).pop();
   return ult && ult.estado === 'cancelada' && !ult.vista_at ? ult : null;
 }
 
