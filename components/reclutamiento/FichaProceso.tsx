@@ -285,11 +285,11 @@ export function FichaProceso({
               </div>
             ) : (
               <div className="graba no">
-                🎥 La grabación va a aparecer acá sola cuando Meet la guarde (busca por fecha y nombre). Mientras tanto:
+                🎥 Si la entrevista se grabó, el link aparece acá solo cuando Meet termina de guardarla (suele tardar un rato). Si no aparece:
                 <input
                   className="inp"
                   style={{ flex: 1, minWidth: 180 }}
-                  placeholder="Pegar el link de la grabación"
+                  placeholder="Pegar el link de la grabación (Drive)"
                   onBlur={(e) => esLink(e.target.value) && guardarCampos(x, { grabacion_url: e.target.value.trim() }, ctx, 'Grabación guardada.')}
                   aria-label="Link de la grabación"
                 />
