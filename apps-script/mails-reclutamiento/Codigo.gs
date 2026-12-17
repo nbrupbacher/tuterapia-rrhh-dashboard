@@ -159,6 +159,8 @@ const ASUNTO_ULTIMOS = "Últimos pasos para formar parte de Tu Terapia";
 const ASUNTO_CONTRATO = "Términos y condiciones – Tu Terapia";
 const ASUNTO_COMIENZA = "Comienza la experiencia Tu Terapia";
 const ASUNTO_DEVOLUCION = "Devolución del Proceso Tu Terapia";
+// Cierres por motivo (no es una evaluación): textos aprobados por Caro el 17/12/2026.
+const ASUNTO_CIERRE = "Cierre del Proceso Tu Terapia";
 
 // Agenda de cada recruiter: la propuesta de AR y "Agendá tu meet" de UY
 // llevan el link de quien eligieron en la bandeja.
@@ -536,12 +538,17 @@ function armarMail(m) {
     case 'tyc':        return { asunto: ASUNTO_CONTRATO, html: cuerpoContrato(primer) };
     case 'comienza':   return { asunto: ASUNTO_COMIENZA, html: cuerpoComienza(primer) };
     case 'devolucion': return { asunto: ASUNTO_DEVOLUCION, html: cuerpoDevolucion(primer) };
+    case 'cierre_ausente':
+      return { asunto: ASUNTO_CIERRE, html: cuerpoCierreSinRespuesta(primer, 'Como no pudimos concretar la entrevista, damos por cerrado el proceso de selección.') };
+    case 'cierre_sin_respuesta':
+      return { asunto: ASUNTO_CIERRE, html: cuerpoCierreSinRespuesta(primer, 'Como no recibimos respuesta dentro de los plazos del proceso, lo damos por cerrado.') };
+    case 'cierre_desiste': return { asunto: ASUNTO_CIERRE, html: cuerpoCierreDesiste(primer) };
     default:           return { error: 'Tipo de mail desconocido: ' + m.tipo };
   }
 }
 
 function tiposDelPais() {
-  const tipos = ['propuesta', 'proximo', 'ultimos', 'tyc', 'comienza', 'devolucion'];
+  const tipos = ['propuesta', 'proximo', 'ultimos', 'tyc', 'comienza', 'devolucion', 'cierre_ausente', 'cierre_sin_respuesta', 'cierre_desiste'];
   if (PAIS === 'UY') tipos.splice(1, 0, 'agenda_uy');
   return tipos;
 }
@@ -1031,6 +1038,33 @@ function cuerpoComienza(primerNombre) {
 }
 
 // Sin stepper, como en el código de Talent.
+// No se presentó / No contesta / Fuera de plazo. Sin "podés volver a
+// postularte": Talent no quiere invitar a retomar (pedido de Caro).
+function cuerpoCierreSinRespuesta(primerNombre, motivo) {
+  const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
+  return marco(null,
+    saludo(hola, 20) +
+    parrafo('Gracias por tu interés en sumarte a Tu Terapia.', 20) +
+    divisor(24) +
+    cajaNeutra(parrafo(motivo, 0), 24) +
+    divisor(24) +
+    parrafo('Muchas gracias por tu tiempo. ¡Mucho éxito!', 10, '1.6') +
+    firma('Saludos,', false));
+}
+
+// Propuesta económica / Desistió: la decisión fue de la persona.
+function cuerpoCierreDesiste(primerNombre) {
+  const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
+  return marco(null,
+    saludo(hola, 20) +
+    parrafo('Gracias por avisarnos y por el tiempo que le dedicaste a este proceso.', 20) +
+    divisor(24) +
+    cajaNeutra(parrafo('Tomamos tu decisión y damos el proceso por cerrado. Valoramos mucho que te hayas interesado en Tu Terapia.', 0), 24) +
+    divisor(24) +
+    parrafo('¡Te deseamos mucho éxito en lo que sigue!', 10, '1.6') +
+    firma('Saludos,', false));
+}
+
 function cuerpoDevolucion(primerNombre) {
   const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
   return marco(null,
