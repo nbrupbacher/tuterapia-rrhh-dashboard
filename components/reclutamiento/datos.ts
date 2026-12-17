@@ -431,6 +431,32 @@ export function fecha(iso: string | null | undefined, conHora = false): string {
   return conHora ? `${f} ${d.toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' })}` : f;
 }
 
+/** "Hoy 16:00", "Mañana 10:30", "Ayer 11:00" o "vie 19/12 10:00" (hora de quien mira). */
+export function cuando(iso: string, ahora = Date.now()): string {
+  const d = new Date(iso);
+  const hora = d.toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' });
+  const dia = (t: number) => {
+    const x = new Date(t);
+    return Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / DIA;
+  };
+  const dif = dia(d.getTime()) - dia(ahora);
+  if (dif === 0) return `Hoy ${hora}`;
+  if (dif === 1) return `Mañana ${hora}`;
+  if (dif === -1) return `Ayer ${hora}`;
+  const sem = d.toLocaleDateString('es-UY', { weekday: 'short' }).replace('.', '');
+  return `${sem} ${fecha(iso)} ${hora}`;
+}
+
+/**
+ * Columna Entrevista: por día y horario. Las que ya pasaron quedan arriba solas
+ * (son las que falta evaluar); las sin fecha (movidas a mano sin reserva), al final.
+ */
+export function porHoraDeEntrevista(a: Pick<Proc, 'entrevista_at'>, b: Pick<Proc, 'entrevista_at'>): number {
+  const ta = a.entrevista_at ? Date.parse(a.entrevista_at) : Infinity;
+  const tb = b.entrevista_at ? Date.parse(b.entrevista_at) : Infinity;
+  return ta === tb ? 0 : ta < tb ? -1 : 1;
+}
+
 /** Fin del próximo día hábil (lun-vie) después de `desde`. Sin feriados. */
 function finProximoHabil(desde: string): number {
   const d = new Date(desde);

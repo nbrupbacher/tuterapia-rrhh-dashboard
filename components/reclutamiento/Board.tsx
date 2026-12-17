@@ -10,10 +10,11 @@ import {
   MOTIVOS,
   RECRUITERS,
   archivada,
+  cuando,
   dias,
   faltaDgi,
   faltaWpp,
-  fecha,
+  porHoraDeEntrevista,
   sugerida,
   textoFirma,
   vencido,
@@ -89,12 +90,15 @@ export function Board({ procs, pais, entrevs, resps, citas, ctx }: { procs: Proc
             const total = cs.length;
             if (FINALES.includes(et.k)) cs = cs.filter((x) => !archivada(x, ahora));
             if (et.k === 'no_avanza' && motF) cs = cs.filter((x) => x.motivo_no_avanza === motF);
-            // Destacados primero; después los que más esperan.
-            cs.sort(
-              (a, b) =>
-                Number(b.destacado) - Number(a.destacado) ||
-                Date.parse(a.etapa_desde ?? a.created_at) - Date.parse(b.etapa_desde ?? b.created_at),
-            );
+            // Entrevista: por día y horario (pedido de Talent). El resto: destacados
+            // primero; después los que más esperan.
+            if (et.k === 'entrevista') cs.sort(porHoraDeEntrevista);
+            else
+              cs.sort(
+                (a, b) =>
+                  Number(b.destacado) - Number(a.destacado) ||
+                  Date.parse(a.etapa_desde ?? a.created_at) - Date.parse(b.etapa_desde ?? b.created_at),
+              );
             return (
               <div
                 key={et.k}
@@ -229,7 +233,14 @@ function Tarjeta({
     const n = (ev?.preguntas ?? []).filter((v) => v != null).length;
     extra = (
       <>
-        {x.entrevista_at && <div className="meta"><span>Entrevista {fecha(x.entrevista_at, true)}</span><Reprog citas={citas} /></div>}
+        {x.entrevista_at ? (
+          <div className="meta">
+            <span>{Date.parse(x.entrevista_at) < ahora ? `Fue ${cuando(x.entrevista_at, ahora).replace(/^[A-ZÁÉÍÓÚ]/, (c) => c.toLowerCase())}` : cuando(x.entrevista_at, ahora)}</span>
+            <Reprog citas={citas} />
+          </div>
+        ) : (
+          <div className="meta"><span className="sub">Sin fecha de entrevista</span></div>
+        )}
         {ev?.decision_final === 'en_duda' && <div className="auto">⚑ En duda · lo charlan antes de decidir</div>}
         <div className="check">
           <span className={ok(n)}>{n ? `✓ Evaluación ${n}/10 · sugiere ${s.t}` : '○ Evaluación sin completar'}</span>
