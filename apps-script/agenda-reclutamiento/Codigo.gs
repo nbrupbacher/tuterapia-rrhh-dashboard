@@ -11,6 +11,9 @@
  * situacional (el formulario es de esa cuenta): la Matrix tilda "Respondió
  * el situacional".
  *
+ * Cuando Meet termina de guardar la grabación de una entrevista, la adjunta
+ * al evento: eso es un cambio más, y el link viaja a la Matrix para la ficha.
+ *
  * No manda mails ni toca el calendario ni el formulario: solo lee.
  *
  * Para instalarlo:
@@ -98,7 +101,7 @@ function revisarAgenda() {
     const eventos = res.items.map(aEvento).filter(Boolean);
     for (let i = 0; i < eventos.length; i += 200) {
       const r = enviar(eventos.slice(i, i + 200));
-      if (r.nuevas || r.cambiadas || r.canceladas) Logger.log('Agenda: ' + JSON.stringify(r));
+      if (r.nuevas || r.cambiadas || r.canceladas || r.grabaciones) Logger.log('Agenda: ' + JSON.stringify(r));
       if (r.errores && r.errores.length) Logger.log('Errores: ' + r.errores.join(' | '));
     }
     // Recién cuando la Matrix recibió todo: si falla, la próxima vuelta lo
@@ -178,8 +181,9 @@ function leerCambios(token) {
   return { items: items, nextSyncToken: next };
 }
 
-// Del evento solo sale el id, la hora y el mail y nombre de quien reservó
-// (para encontrar a la persona). Nada de la descripción.
+// Del evento solo sale el id, la hora, el mail y nombre de quien reservó
+// (para encontrar a la persona) y el link de la grabación si Meet ya la
+// adjuntó. Nada de la descripción.
 function aEvento(e) {
   const yo = Session.getEffectiveUser().getEmail().toLowerCase();
   if (e.status === 'cancelled') return { id: e.id, cancelado: true };
@@ -190,10 +194,13 @@ function aEvento(e) {
   if (otros.every(a => a.responseStatus === 'declined')) return { id: e.id, cancelado: true };
   const inicio = e.start && (e.start.dateTime || e.start.date);
   if (!inicio) return null;
+  // Meet adjunta la grabación (video) y las notas de Gemini (doc): solo el video.
+  const video = (e.attachments || []).find(a => /^video\//.test(a.mimeType || '') && a.fileUrl);
   return {
     id: e.id,
     inicio: inicio,
     invitados: otros.map(a => ({ email: a.email || '', nombre: a.displayName || '' })),
+    grabacion: video ? video.fileUrl : undefined,
   };
 }
 
