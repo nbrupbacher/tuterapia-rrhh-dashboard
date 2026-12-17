@@ -232,15 +232,21 @@ export const MOTIVOS = [
 export const MIN = ['Título habilitado', 'Proceso personal (1 año)', 'Experiencia clínica', 'Supervisión individual', '10 horas semanales'];
 
 // Preguntas de la entrevista. true = ★, las que pesan: un "Mal" en
-// cualquiera sugiere "No avanza".
-export const PREG: [string, boolean][] = [
+// cualquiera sugiere "No avanza". El tercero, si está, es la repregunta (↳).
+// Las respuestas se guardan por posición: cambiar el texto no toca las
+// evaluaciones hechas, pero agregar o sacar una pregunta sí las corre.
+export const PREG: [string, boolean, string?][] = [
   ['¿Cómo llegaste a Tu Terapia y qué investigaste?', false],
   ['¿Qué buscás profesionalmente y cómo encaja TT?', false],
   ['Experiencia clínica, marco y práctica concreta', true],
   ['Formación y certificaciones posteriores', false],
   ['Terapia personal: hace cuánto e impacto', false],
   ['Supervisión: con quién, frecuencia, casos', true],
-  ['Procesos que no avanzan / sin cambios visibles', true],
+  [
+    '¿Cómo manejás los momentos en que un proceso terapéutico no avanza como esperabas, o el paciente no muestra cambios visibles por un tiempo?',
+    true,
+    'Contame de una situación concreta donde te pasó eso. ¿Qué hiciste?',
+  ],
   ['Derivaciones: cuándo un caso no es para vos', true],
   ['Qué necesitás seguir desarrollando', false],
   ['¿Tenés alguna pregunta sobre Tu Terapia?', false],

@@ -304,11 +304,12 @@ export function FichaProceso({
             </div>
             <div style={{ marginTop: 10 }}>
               <span className="lbl">Preguntas · ★ las que pesan</span>
-              {PREG.map(([q, pesa], i) => (
+              {PREG.map(([q, pesa, rep], i) => (
                 <div key={q} className="preg">
                   <span className="q">
                     {i + 1}. {q}
                     {pesa && <b> ★</b>}
+                    {rep && <div className="sub">↳ {rep}</div>}
                   </span>
                   <span className="ev">
                     {TXT_Q.map((t, v) => (
