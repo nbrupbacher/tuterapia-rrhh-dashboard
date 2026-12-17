@@ -384,6 +384,20 @@ export function FichaProceso({
                 </span>
               )}
             </h3>
+            {/* La grabación suele llegar cuando ya pasó a Situacional (pasó con Octavio, 17/12):
+                el campo de la etapa Entrevista ya no se ve, así que se puede pegar acá. */}
+            {!x.grabacion_url && (
+              <div className="graba no" style={{ marginBottom: 8 }}>
+                🎥 Sin grabación.
+                <input
+                  className="inp"
+                  style={{ flex: 1, minWidth: 180 }}
+                  placeholder="Pegar el link de la grabación (Drive)"
+                  onBlur={(e) => esLink(e.target.value) && guardarCampos(x, { grabacion_url: e.target.value.trim() }, ctx, 'Grabación guardada.')}
+                  aria-label="Link de la grabación"
+                />
+              </div>
+            )}
             {evHecha ? (
               <>
                 <div className="sub">
