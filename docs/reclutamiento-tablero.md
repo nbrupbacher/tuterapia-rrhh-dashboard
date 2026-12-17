@@ -233,7 +233,7 @@ cambia.
 | Qué | Cómo se detecta |
 |---|---|
 | Agendó (Propuesta / Link de agenda → Entrevista) | La reserva en la agenda de Orne o Belu (ver "Agenda") |
-| Grabación de la entrevista | Carpeta "Meet Recordings", por fecha y nombre |
+| Grabación de la entrevista | Adjunto del evento de la agenda (Meet la adjunta al terminar de guardarla); si no, se pega a mano |
 | Respondió el situacional | El formulario (de talent@tuterapia.com.ar, recopila el mail). Lo avisa el script de agenda de esa cuenta; cruza por mail y, si no, por nombre único. Si responde estando en Entrevista, la tarjeta lo muestra. Guarda el link a su fila en la planilla de respuestas (`situacional_url`; la fila sale del orden de las respuestas, no ordenar la planilla): "Ver situacional ↗" en la tarjeta y la ficha |
 | Info plataforma y Especializaciones | Los formularios (Info Plataforma UY y AR, Especializaciones). Los lee el script de mails de talent@tuterapia.com.uy cada 5 minutos y manda solo mail, nombre y hora; cruza por mail (o nombre único). Tilda, no mueve de etapa. Guarda el link a la fila de la respuesta (`info_plataforma_url`, `especializaciones_url`; en Info Plataforma la fila se busca por la hora en la planilla vinculada al formulario): "Ver … ↗" en la ficha, al lado de "Ver situacional" (en la tarjeta solo los tildes). No ordenar esas planillas |
 | Firmó T&C | Aviso de sobre completado de DocuSign a talent@ (va con copia) |
@@ -269,4 +269,18 @@ o antes de las 9 h (hora de AR y UY), sale a las 9. Mientras espera, la ficha
 muestra "sale 17/12 19:30" y un **No mandar** que la frena. Los cierres y el
 situacional salen en el momento. La espera la hace la Matrix (la cola no le
 pasa el mail al script antes de `salir_desde`): el script no cambia.
+
+## Grabación de la entrevista
+
+Cuando Meet termina de guardar la grabación, la adjunta al evento del
+calendario. Para el script de agenda eso es un cambio más del evento: manda el
+link (`grabacion`) y la Matrix lo guarda en `grabacion_url` si estaba vacío
+(si la recruiter pegó otro a mano, ese manda). Vale en cualquier etapa.
+
+Si no aparece: la entrevista no se grabó, o la grabó alguien que no es dueña
+del evento. Se pega a mano en la ficha.
+
+Para las entrevistas anteriores a la actualización del script: correr una vez
+`empezarDeNuevo()` en cada casilla; la próxima vuelta vuelve a mirar los
+últimos 14 días y completa las grabaciones que ya estaban adjuntas.
 
