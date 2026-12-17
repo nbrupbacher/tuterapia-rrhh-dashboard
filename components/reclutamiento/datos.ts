@@ -30,7 +30,17 @@ export type EtapaK =
   | 'comenzo'
   | 'no_avanza';
 
-export type TipoMail = 'propuesta' | 'agenda_uy' | 'proximo' | 'ultimos' | 'tyc' | 'comienza' | 'devolucion';
+export type TipoMail =
+  | 'propuesta'
+  | 'agenda_uy'
+  | 'proximo'
+  | 'ultimos'
+  | 'tyc'
+  | 'comienza'
+  | 'devolucion'
+  | 'cierre_ausente'
+  | 'cierre_sin_respuesta'
+  | 'cierre_desiste';
 
 export type Proc = {
   id: string;
@@ -334,7 +344,7 @@ export const ETAPAS: Etapa[] = [
   {
     k: 'no_avanza',
     t: 'No avanza',
-    que: 'Desde cualquier etapa, con motivo. La devolución sale sola solo desde Entrevista y Situacional. Acá queda 30 días; después se encuentra con el buscador.',
+    que: 'Desde cualquier etapa, con motivo. El mail depende del motivo (se ve antes de confirmar). Acá queda 30 días; después se encuentra con el buscador.',
     mail: null,
     mailTipo: null,
   },
@@ -350,7 +360,38 @@ export const TEXTO_MAIL: Record<TipoMail, string> = {
   tyc: 'Términos y Condiciones',
   comienza: 'Comienza la experiencia Tu Terapia',
   devolucion: 'Devolución del Proceso Tu Terapia',
+  cierre_ausente: 'Cierre del proceso (no se presentó)',
+  cierre_sin_respuesta: 'Cierre del proceso (sin respuesta)',
+  cierre_desiste: 'Cierre del proceso (gracias por avisar)',
 };
+
+/**
+ * Qué mail sale al marcar No avanza. Antes salía siempre la devolución ("avanzamos
+ * con otros perfiles"), también a quien no se presentó o no contestó, como si la
+ * hubiéramos evaluado; y a quien no aceptó la propuesta no le llegaba nada.
+ * - Decisión nuestra: la devolución, y solo desde Entrevista y Situacional
+ *   (antes no hubo evaluación que devolver).
+ * - Cierres: desde cualquier etapa.
+ * - Otro: ninguno; si hace falta, a mano.
+ */
+export function mailNoAvanza(etapa: EtapaK, motivo: string): TipoMail | null {
+  switch (motivo) {
+    case 'No pasó la entrevista':
+    case 'No cumple requisitos':
+    case 'Presencia':
+      return ETAPA[etapa]?.devol ? 'devolucion' : null;
+    case 'No se presentó':
+      return 'cierre_ausente';
+    case 'No contesta':
+    case 'Fuera de plazo':
+      return 'cierre_sin_respuesta';
+    case 'Propuesta económica':
+    case 'Desistió':
+      return 'cierre_desiste';
+    default:
+      return null;
+  }
+}
 
 // ===== Fechas =====
 const DIA = 86_400_000;

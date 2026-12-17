@@ -3,7 +3,7 @@
  * Las usan la tarjeta y la ficha, así un mismo botón hace lo mismo en los
  * dos lugares.
  */
-import { CASILLA, ETAPA, ORDEN, actualizar, faltaDgi, moverEtapa, type EtapaK, type Proc } from './datos';
+import { CASILLA, ETAPA, ORDEN, TEXTO_MAIL, actualizar, faltaDgi, mailNoAvanza, moverEtapa, type EtapaK, type Proc } from './datos';
 import type { Ctx } from './Tablero';
 
 const ahora = () => new Date().toISOString();
@@ -95,26 +95,21 @@ export function llegoComprobante(x: Proc, ctx: Ctx, link?: string) {
   });
 }
 
-export function noAvanza(x: Proc, motivo: string, ctx: Ctx) {
+export function noAvanza(x: Proc, motivo: string, ctx: Ctx, sinMail = false) {
   return correr(ctx, async (yo) => {
     if (!motivo) {
       ctx.abrirFicha(x.id, true);
       return;
     }
-    const devol = !!ETAPA[x.etapa].devol;
+    const corresponde = mailNoAvanza(x.etapa, motivo);
+    const mail = sinMail ? null : corresponde;
     const n = await moverEtapa(x, 'no_avanza', yo, {
-      motivo,
+      motivo: sinMail && corresponde ? `${motivo} · sin mail` : motivo,
       extra: { motivo_no_avanza: motivo, salio_en: x.etapa },
-      mail: devol ? 'devolucion' : null,
+      mail,
     });
     ctx.setProc(n);
-    ctx.toast(
-      `${x.nombre}: No avanza (${motivo}). ${
-        devol
-          ? 'Mail anotado: "Devolución del Proceso Tu Terapia".'
-          : `No sale ningún mail${['ultimos', 'tyc', 'activar'].includes(x.etapa) ? '; si hace falta, mail a mano.' : '.'}`
-      }`,
-    );
+    ctx.toast(`${x.nombre}: No avanza (${motivo}). ${mail ? `Mail anotado: "${TEXTO_MAIL[mail]}".` : 'No sale ningún mail.'}`);
     ctx.cerrarFicha();
     await ctx.recargarProcesos();
   });
