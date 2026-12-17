@@ -54,6 +54,9 @@ export async function GET(request: Request) {
     .select('id,proceso_id,tipo,para,nombre,recruiter,modo_prueba')
     .eq('pais', pais)
     .eq('estado', 'pendiente')
+    // Los que tienen hora de salida (la devolución, 3 h después) esperan acá:
+    // el script no se entera de que existen hasta que llega la hora.
+    .or(`salir_desde.is.null,salir_desde.lte."${new Date().toISOString()}"`)
     .order('created_at', { ascending: true })
     .limit(MAX);
   if (e) return errorJson(`Supabase: ${e.message}`, 500);
