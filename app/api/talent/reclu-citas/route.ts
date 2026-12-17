@@ -32,6 +32,8 @@ type Evento = {
   cancelado?: boolean;
   inicio?: string;
   invitados?: { email?: string; nombre?: string }[];
+  // Link de la grabación, cuando Meet ya la adjuntó al evento.
+  grabacion?: string;
 };
 type Proc = { id: string; etapa: string; email: string | null; nombre: string; entrevista_at: string | null };
 type Cita = { id: string; proceso_id: string; inicio: string; estado: string; historial: unknown[] };
@@ -65,6 +67,18 @@ function buscar(procs: Proc[], ev: Evento): Proc | null {
   const nombres = new Set((ev.invitados ?? []).map((i) => norm(i.nombre)).filter(Boolean));
   const porNombre = procs.filter((p) => nombres.has(norm(p.nombre)));
   return porNombre.length === 1 ? porNombre[0] : null;
+}
+
+/**
+ * Guarda el link de la grabación en el proceso. Solo si no tenía uno: si la
+ * recruiter pegó otro a mano, ese manda. Vale en cualquier etapa (la grabación
+ * llega después de la entrevista, y para entonces puede estar en Situacional).
+ */
+async function guardarGrabacion(sb: SupabaseClient, procesoId: string, url: string | undefined): Promise<boolean> {
+  if (!url || !/^https:\/\/(drive|docs)\.google\.com\//.test(url)) return false;
+  const { data, error } = await sb.from('reclu_procesos').update({ grabacion_url: url }).eq('id', procesoId).is('grabacion_url', null).select('id');
+  if (error) throw new Error(error.message);
+  return !!data?.length;
 }
 
 async function moverAEntrevista(sb: SupabaseClient, p: Proc, inicio: string, recruiter: string) {
@@ -103,7 +117,7 @@ export async function POST(request: Request) {
   }
   if (!Array.isArray(body.eventos) || body.eventos.length > 500) return errorJson('eventos inválido', 400);
   const eventos = (body.eventos as Evento[]).filter((e) => e && typeof e.id === 'string');
-  if (!eventos.length) return NextResponse.json({ nuevas: 0, cambiadas: 0, canceladas: 0, sin_persona: 0 });
+  if (!eventos.length) return NextResponse.json({ nuevas: 0, cambiadas: 0, canceladas: 0, sin_persona: 0, grabaciones: 0 });
 
   const { data: conocidas, error: e1 } = await sb
     .from('reclu_citas')
@@ -121,7 +135,7 @@ export async function POST(request: Request) {
   const procPorId = new Map((procs ?? []).map((p) => [p.id as string, p as Proc]));
 
   const ahora = new Date().toISOString();
-  const cuenta_ = { nuevas: 0, cambiadas: 0, canceladas: 0, sin_persona: 0 };
+  const cuenta_ = { nuevas: 0, cambiadas: 0, canceladas: 0, sin_persona: 0, grabaciones: 0 };
   const errores: string[] = [];
 
   for (const ev of eventos) {
@@ -139,6 +153,9 @@ export async function POST(request: Request) {
       const inicio = new Date(ev.inicio).toISOString();
 
       if (ya) {
+        // La grabación llega como un cambio más del evento (misma hora): se
+        // mira antes de descartarlo por "nada cambió".
+        if (await guardarGrabacion(sb, ya.proceso_id, ev.grabacion)) cuenta_.grabaciones++;
         if (new Date(ya.inicio).getTime() === new Date(inicio).getTime() && ya.estado === 'reservada') continue;
         // Misma cita con otra hora: una reprogramación, sin aviso.
         const historial = [...(ya.historial ?? []), { inicio: ya.inicio, cambio_at: ahora }];
@@ -157,6 +174,7 @@ export async function POST(request: Request) {
       const { data: otra, error: eo } = await sb.from('reclu_citas').select('proceso_id').eq('event_id', ev.id).neq('cuenta', cuenta).limit(1);
       if (eo) throw new Error(eo.message);
       if (otra?.length) {
+        if (await guardarGrabacion(sb, otra[0].proceso_id, ev.grabacion)) cuenta_.grabaciones++;
         const { error: ed } = await sb
           .from('reclu_citas')
           .upsert({ proceso_id: otra[0].proceso_id, cuenta, recruiter, event_id: ev.id, inicio }, { onConflict: 'cuenta,event_id', ignoreDuplicates: true });
@@ -177,6 +195,7 @@ export async function POST(request: Request) {
       await sb.from('reclu_citas').update({ vista_at: ahora, vista_por: `Agenda de ${recruiter}` }).eq('proceso_id', p.id).eq('estado', 'cancelada').is('vista_at', null);
       if (MUEVE.includes(p.etapa)) await moverAEntrevista(sb, p, inicio, recruiter);
       else if (ACTUALIZA.includes(p.etapa)) await sb.from('reclu_procesos').update({ entrevista_at: inicio }).eq('id', p.id);
+      if (await guardarGrabacion(sb, p.id, ev.grabacion)) cuenta_.grabaciones++;
       cuenta_.nuevas++;
     } catch (e) {
       errores.push(`${ev.id}: ${e instanceof Error ? e.message : String(e)}`);
