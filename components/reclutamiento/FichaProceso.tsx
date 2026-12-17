@@ -15,6 +15,7 @@ import {
   dias,
   esLink,
   esTraspaso,
+  cancelarMail,
   faltaDgi,
   fecha,
   mailNoAvanza,
@@ -606,8 +607,26 @@ export function FichaProceso({
                     <b>{TEXTO_MAIL[m.tipo]}</b> · {fecha(m.created_at, true)} desde {CASILLA[m.pais]}
                     {m.recruiter && ['propuesta', 'agenda_uy'].includes(m.tipo) && m.pais === 'AR' ? ` con la agenda de ${m.recruiter}` : ''}{' '}
                     <span className={`pill ${m.estado === 'enviado' ? 'g' : m.estado === 'error' ? 'r' : m.estado === 'pendiente' ? 'y' : 'b'}`} style={{ padding: '0 6px' }}>
-                      {m.estado === 'enviado' ? `enviado ${fecha(m.enviado_at, true)}` : m.estado}
+                      {m.estado === 'enviado'
+                        ? `enviado ${fecha(m.enviado_at, true)}`
+                        : m.estado === 'pendiente' && m.salir_desde && new Date(m.salir_desde).getTime() > Date.now()
+                          ? `sale ${fecha(m.salir_desde, true)}`
+                          : m.estado}
                     </span>
+                    {m.estado === 'pendiente' && m.salir_desde && new Date(m.salir_desde).getTime() > Date.now() && (
+                      <button
+                        className="lnk"
+                        style={{ marginLeft: 6, background: 'none', border: 0, padding: 0, cursor: 'pointer', textDecoration: 'underline', color: 'inherit', font: 'inherit' }}
+                        onClick={() =>
+                          cancelarMail(m.id)
+                            .then(() => ctx.recargarProcesos())
+                            .then(() => ctx.toast(`"${TEXTO_MAIL[m.tipo]}" frenado: no sale.`))
+                            .catch(ctx.fallo)
+                        }
+                      >
+                        No mandar
+                      </button>
+                    )}
                     {m.estado === 'error' && m.error && <div className="dif" style={{ fontWeight: 400 }}>{m.error}</div>}
                   </li>
                 ))}

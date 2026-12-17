@@ -147,7 +147,7 @@ export function Tablero({ pais, userEmail }: { pais: PaisFilter; userEmail?: str
     const [p, m, ml, e] = await Promise.all([
       leerTodo<Proc>('reclu_procesos', '*', 'created_at'),
       leerTodo<Mov>('reclu_movimientos', 'id,proceso_id,de_etapa,a_etapa,motivo,hecho_por,created_at', 'created_at'),
-      leerTodo<MailRow>('reclu_mails', 'id,proceso_id,pais,tipo,para,recruiter,estado,error,intentos,pedido_por,created_at,enviado_at', 'created_at'),
+      leerTodo<MailRow>('reclu_mails', 'id,proceso_id,pais,tipo,para,recruiter,estado,error,intentos,pedido_por,created_at,enviado_at,salir_desde', 'created_at'),
       leerTodo<Entrev>('reclu_entrevistas', 'proceso_id,requisitos,preguntas,observaciones,decision_final,actualizado_por,updated_at', 'proceso_id', 'proceso_id'),
     ]);
     setProcs(p);

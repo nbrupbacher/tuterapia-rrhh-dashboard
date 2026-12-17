@@ -121,6 +121,7 @@ export type MailRow = {
   pedido_por: string;
   created_at: string;
   enviado_at: string | null;
+  salir_desde?: string | null;
 };
 
 // Una respuesta de la persona a un mail de la cola. Solo el aviso: el texto
@@ -569,12 +570,49 @@ export function sugerida(ev: Pick<Entrev, 'requisitos' | 'preguntas'> | null): {
 // ===== Escrituras =====
 export class Conflicto extends Error {}
 
-export async function encolarMail(x: Pick<Proc, 'id' | 'pais' | 'email' | 'nombre' | 'recruiter'>, tipo: TipoMail, userEmail: string) {
+/**
+ * Cuándo sale la devolución: 3 horas después, para que no parezca decidida en
+ * la misma llamada (y dé margen a arrepentirse). Nunca de noche: si cae fuera
+ * de 9 a 20 (hora de AR y UY, las dos UTC-3 todo el año), sale a las 9.
+ */
+export const DEMORA_DEVOLUCION_H = 3;
+export function horaDevolucion(ahora = Date.now()): Date {
+  const UTC3 = 3 * 3600_000;
+  const t = new Date(ahora + DEMORA_DEVOLUCION_H * 3600_000 - UTC3); // "hora local" leída con getUTC*
+  const h = t.getUTCHours();
+  if (h >= 20) {
+    t.setUTCDate(t.getUTCDate() + 1);
+    t.setUTCHours(9, 0, 0, 0);
+  } else if (h < 9) t.setUTCHours(9, 0, 0, 0);
+  return new Date(t.getTime() + UTC3);
+}
+
+export async function cancelarMail(id: string) {
+  const { data, error } = await getSupabase().rpc('cancelar_mail_pendiente', { p_id: id });
+  if (error) throw new Error(`No se pudo frenar el mail: ${error.message}`);
+  if (!data) throw new Conflicto('Ese mail ya salió o ya se había frenado.');
+}
+
+export async function encolarMail(
+  x: Pick<Proc, 'id' | 'pais' | 'email' | 'nombre' | 'recruiter'>,
+  tipo: TipoMail,
+  userEmail: string,
+  salirDesde: Date | null = null,
+) {
   if (!x.email) throw new Error(`No tiene mail cargado: el mail "${TEXTO_MAIL[tipo]}" no se pudo anotar.`);
   // Sin modo_prueba: lo pone la base (true). Ver el comentario de arriba.
   const { error } = await getSupabase()
     .from('reclu_mails')
-    .insert({ proceso_id: x.id, pais: x.pais, tipo, para: x.email, nombre: x.nombre, recruiter: x.recruiter, pedido_por: userEmail });
+    .insert({
+      proceso_id: x.id,
+      pais: x.pais,
+      tipo,
+      para: x.email,
+      nombre: x.nombre,
+      recruiter: x.recruiter,
+      pedido_por: userEmail,
+      salir_desde: salirDesde?.toISOString() ?? null,
+    });
   if (error) throw new Error(`No se pudo anotar el mail "${TEXTO_MAIL[tipo]}": ${error.message}`);
 }
 
@@ -605,7 +643,7 @@ export async function moverEtapa(
   x: Proc,
   a: EtapaK,
   userEmail: string,
-  opts: { extra?: Partial<Proc>; motivo?: string | null; mail?: TipoMail | null } = {},
+  opts: { extra?: Partial<Proc>; motivo?: string | null; mail?: TipoMail | null; salirDesde?: Date | null } = {},
 ): Promise<Proc> {
   // Antes de mover: si el mail no se puede anotar, mejor no mover (si no,
   // queda en la etapa nueva sin el mail que le correspondía).
@@ -624,7 +662,7 @@ export async function moverEtapa(
     .from('reclu_movimientos')
     .insert({ proceso_id: x.id, de_etapa: x.etapa, a_etapa: a, motivo: opts.motivo ?? null, hecho_por: userEmail });
   if (em) throw new Error(`Se movió, pero no quedó en el historial: ${em.message}`);
-  if (opts.mail) await encolarMail(nuevo, opts.mail, userEmail);
+  if (opts.mail) await encolarMail(nuevo, opts.mail, userEmail, opts.salirDesde ?? null);
   // Moverla es haberla atendido: el aviso de "Respondió" se apaga. Si falla
   // no importa, queda prendido y se marca a mano.
   await marcarRespuestasVistas(x.id, userEmail).catch(() => undefined);
