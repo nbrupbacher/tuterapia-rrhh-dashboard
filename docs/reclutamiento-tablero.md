@@ -263,3 +263,10 @@ La ficha muestra qué mail va a salir antes de confirmar, con "No mandar mail"
 para la excepción (queda en el historial como "motivo · sin mail"). Los cierres
 no invitan a volver a postularse: pedido de Talent.
 
+La **devolución** no sale enseguida: sale 3 horas después (`horaDevolucion`),
+para que no parezca decidida en la misma llamada. Si cae después de las 20 h
+o antes de las 9 h (hora de AR y UY), sale a las 9. Mientras espera, la ficha
+muestra "sale 17/12 19:30" y un **No mandar** que la frena. Los cierres y el
+situacional salen en el momento. La espera la hace la Matrix (la cola no le
+pasa el mail al script antes de `salir_desde`): el script no cambia.
+
