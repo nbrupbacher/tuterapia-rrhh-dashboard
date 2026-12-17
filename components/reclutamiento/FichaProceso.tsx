@@ -17,6 +17,7 @@ import {
   esTraspaso,
   faltaDgi,
   fecha,
+  mailNoAvanza,
   guardarEntrevista,
   recruiterEn,
   sugerida,
@@ -73,6 +74,8 @@ export function FichaProceso({
 }) {
   const [pedirMotivo, setPedirMotivo] = useState(pedirInicial);
   const [motivo, setMotivo] = useState('');
+  // Para el caso raro en que el mail que corresponde al motivo no conviene.
+  const [sinMail, setSinMail] = useState(false);
   const [ev, setEv] = useState<Entrev>(() => normalizarEv(entrev, x.id));
   const [estadoGuardado, setEstadoGuardado] = useState<'' | 'guardando' | 'ok' | 'error'>('');
   const [verEval, setVerEval] = useState(false);
@@ -215,7 +218,7 @@ export function FichaProceso({
                   if (!motivo) {
                     ctx.toast('Elegí el motivo.');
                     motivoRef.current?.focus();
-                  } else noAvanza(x, motivo, ctx);
+                  } else noAvanza(x, motivo, ctx, sinMail);
                 }}
               >
                 No avanza
@@ -223,9 +226,20 @@ export function FichaProceso({
               {selectMover}
             </div>
             <div className="nota-mail" style={{ marginTop: 6 }}>
-              {et.devol
-                ? 'Desde esta etapa, No avanza manda "Devolución del Proceso Tu Terapia".'
-                : 'Desde esta etapa, No avanza no manda ningún mail.'}
+              {!motivo ? (
+                'El mail depende del motivo.'
+              ) : mailNoAvanza(x.etapa, motivo) ? (
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span style={sinMail ? { textDecoration: 'line-through' } : undefined}>
+                    Sale &quot;{TEXTO_MAIL[mailNoAvanza(x.etapa, motivo)!]}&quot; desde {CASILLA[x.pais]}.
+                  </span>
+                  <span>
+                    <input type="checkbox" checked={sinMail} onChange={(e) => setSinMail(e.target.checked)} /> No mandar mail
+                  </span>
+                </label>
+              ) : (
+                'Con este motivo, desde esta etapa, no sale ningún mail.'
+              )}
             </div>
           </div>
         ) : (
@@ -354,7 +368,7 @@ export function FichaProceso({
               </select>
             </div>
             <div className="nota-mail" style={{ marginTop: 6 }}>
-              Avanza: sale el situacional. No avanza: pide el motivo y sale la devolución. En duda: no sale ningún mail; queda en Entrevista marcada hasta que lo charlen.
+              Avanza: sale el situacional. No avanza: pide el motivo y sale el mail que corresponde. En duda: no sale ningún mail; queda en Entrevista marcada hasta que lo charlen.
             </div>
           </div>
         )}

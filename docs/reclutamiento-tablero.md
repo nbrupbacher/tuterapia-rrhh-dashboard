@@ -71,7 +71,7 @@ archivado, y abre la ficha.
 | Términos y condiciones | `tyc` | 48 h | Activar perfil | — |
 | Activar perfil | `activar` | — | Perfil activado | Comienza la experiencia |
 | Comenzó | `comenzo` | — | — | — |
-| No avanza | `no_avanza` | — | — | Devolución, solo desde Entrevista y Situacional |
+| No avanza | `no_avanza` | — | — | Según el motivo (ver abajo) |
 
 - Se avanza de a una etapa. Para atrás se puede arrastrar a cualquier etapa
   anterior (también desde Comenzó), con confirmación y sin mail, para corregir
@@ -244,3 +244,22 @@ Lunes 14/12, en vivo con Caro, Orne y Belu: Caro se postula por el form real
 (una de Argentina y otra de Uruguay, con su mail +prueba) y se sigue de
 punta a punta con el modo prueba prendido. La postulación de prueba se
 borra al final, con OK.
+
+## Mail de No avanza según el motivo
+
+Antes salía siempre la devolución ("avanzamos con otros perfiles"), también a
+quien no se presentó o no contestó. Ahora depende del motivo
+(`mailNoAvanza` en `components/reclutamiento/datos.ts`):
+
+| Motivo | Mail | Desde |
+|---|---|---|
+| No pasó la entrevista · No cumple requisitos · Presencia | Devolución del Proceso Tu Terapia | Solo Entrevista y Situacional |
+| No se presentó | Cierre del Proceso (no pudimos concretar la entrevista) | Cualquier etapa |
+| No contesta · Fuera de plazo | Cierre del Proceso (no recibimos respuesta) | Cualquier etapa |
+| Propuesta económica · Desistió | Cierre del Proceso (gracias por avisar) | Cualquier etapa |
+| Otro | Ninguno | — |
+
+La ficha muestra qué mail va a salir antes de confirmar, con "No mandar mail"
+para la excepción (queda en el historial como "motivo · sin mail"). Los cierres
+no invitan a volver a postularse: pedido de Talent.
+
