@@ -171,16 +171,25 @@ export function FichaProceso({
     <select
       className="inp"
       value=""
-      aria-label="Mover a mano"
+      aria-label="Corregir etapa"
       onChange={(e) => {
         const a = e.target.value as EtapaK;
+        // No avanza lleva motivo: en vez de moverla ya, lo pide, con el mail
+        // frenado (acá se viene cuando la devolución ya se mandó aparte).
+        if (a === 'no_avanza') {
+          setPedirMotivo(true);
+          setSinMail(true);
+          setTimeout(() => motivoRef.current?.focus(), 0);
+          return;
+        }
         if (a && window.confirm(`¿Mover a ${x.nombre} a "${ETAPA[a].t}"? Es para excepciones: no sale ningún mail.`)) moverAMano(x, a, ctx);
       }}
     >
-      <option value="">Mover a mano…</option>
+      <option value="">Corregir etapa (sin mail)…</option>
       {moverOpc.map((e) => (
         <option key={e.k} value={e.k}>{e.t}</option>
       ))}
+      {x.etapa !== 'no_avanza' && <option value="no_avanza">No avanza</option>}
     </select>
   );
 
@@ -228,7 +237,7 @@ export function FichaProceso({
             </div>
             <div className="nota-mail" style={{ marginTop: 6 }}>
               {!motivo ? (
-                'El mail depende del motivo.'
+                sinMail ? 'Elegí el motivo y apretá No avanza. No sale ningún mail.' : 'Elegí el motivo: acá vas a ver qué mail sale, y lo podés frenar.'
               ) : mailNoAvanza(x.etapa, motivo) ? (
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span style={sinMail ? { textDecoration: 'line-through' } : undefined}>
@@ -337,8 +346,10 @@ export function FichaProceso({
                       </button>
                     ))}
                   </span>
-                  <input
+                  {/* textarea y no input: Enter hace punto y aparte (pedido de Talent). */}
+                  <textarea
                     className="inp obs"
+                    rows={Math.max(1, (ev.observaciones[i] ?? '').split('\n').length)}
                     placeholder="Observaciones"
                     aria-label={`Observaciones pregunta ${i + 1}`}
                     value={ev.observaciones[i] ?? ''}
@@ -420,7 +431,7 @@ export function FichaProceso({
                         <span className="q">
                           {i + 1}. {q}
                           {pesa && <b> ★</b>}
-                          {ev.observaciones[i] && <div className="sub">{ev.observaciones[i]}</div>}
+                          {ev.observaciones[i] && <div className="sub obs-txt">{ev.observaciones[i]}</div>}
                         </span>
                         <span className={ev.preguntas[i] === 2 ? 'dif' : ev.preguntas[i] === 1 ? '' : 'sub'} style={ev.preguntas[i] === 1 ? { color: 'var(--am)' } : undefined}>
                           {ev.preguntas[i] == null ? '—' : TXT_Q[ev.preguntas[i]!]}

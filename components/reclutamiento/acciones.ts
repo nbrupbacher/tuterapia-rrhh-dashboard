@@ -150,7 +150,17 @@ type CampoFecha =
   | 'wpp_orne_at';
 
 /** Tildes dentro de la etapa (hoy a mano; varios se van a marcar solos). */
+// Los que se tildan solos cuando llega el formulario. Se destildaban sin querer
+// al apretarlos para abrir la respuesta: ahora, si hay respuesta, pregunta.
+const DE_FORM: Partial<Record<CampoFecha, 'situacional_url' | 'info_plataforma_url' | 'especializaciones_url'>> = {
+  situacional_at: 'situacional_url',
+  info_plataforma_at: 'info_plataforma_url',
+  especializaciones_at: 'especializaciones_url',
+};
+
 export function tildar(x: Proc, campo: CampoFecha, ctx: Ctx) {
+  const url = DE_FORM[campo];
+  if (url && x[campo] && x[url] && !window.confirm(`${x.nombre} ya respondió este formulario. ¿Destildarlo igual? Para verlo, usá el link "Ver".`)) return;
   return correr(ctx, async (yo) => {
     ctx.setProc(await actualizar(x, { [campo]: x[campo] ? null : ahora() } as Partial<Proc>, yo));
   });

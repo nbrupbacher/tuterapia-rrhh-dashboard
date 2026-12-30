@@ -75,9 +75,10 @@ archivado, y abre la ficha.
 
 - Se avanza de a una etapa. Para atrás se puede arrastrar a cualquier etapa
   anterior (también desde Comenzó), con confirmación y sin mail, para corregir
-  errores; si vuelve antes de Comenzó se destilda Perfil activado. "Mover a
-  mano" en la ficha permite cualquier etapa (excepciones, por ejemplo una UY
-  sin comprobante).
+  errores; si vuelve antes de Comenzó se destilda Perfil activado. "Corregir
+  etapa (sin mail)" en la ficha permite cualquier etapa (excepciones, por
+  ejemplo una UY sin comprobante). Si se elige No avanza, pide el motivo y deja
+  marcado "No mandar mail" (caso típico: la devolución ya se mandó aparte).
 - **No avanza** desde cualquier etapa, siempre con motivo. Motivos: No
   contesta, Fuera de plazo, Propuesta económica, Presencia, No se presentó,
   No cumple requisitos, No pasó la entrevista, Desistió, Otro.
