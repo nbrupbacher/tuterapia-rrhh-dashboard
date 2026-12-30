@@ -78,6 +78,9 @@ export function FichaProceso({
   const [motivo, setMotivo] = useState('');
   // Para el caso raro en que el mail que corresponde al motivo no conviene.
   const [sinMail, setSinMail] = useState(false);
+  // Vino por "Cambiar etapa → No avanza": falta el motivo y confirmar. Belu lo
+  // dio por hecho porque la lista volvía a su lugar y nada decía qué faltaba.
+  const [porCambio, setPorCambio] = useState(false);
   const [ev, setEv] = useState<Entrev>(() => normalizarEv(entrev, x.id));
   const [estadoGuardado, setEstadoGuardado] = useState<'' | 'guardando' | 'ok' | 'error'>('');
   const [verEval, setVerEval] = useState(false);
@@ -172,10 +175,11 @@ export function FichaProceso({
   const selectMover = (
     <select
       className="inp"
-      value=""
+      value={porCambio ? 'no_avanza' : ''}
       aria-label="Cambiar etapa"
       onChange={(e) => {
         const a = e.target.value as EtapaK;
+        setPorCambio(a === 'no_avanza');
         // No avanza lleva motivo: en vez de moverla ya, lo pide, con el mail
         // frenado (acá se viene cuando la devolución ya se mandó aparte).
         if (a === 'no_avanza') {
@@ -225,7 +229,7 @@ export function FichaProceso({
                 {MOTIVOS.map((m) => <option key={m}>{m}</option>)}
               </select>
               <button
-                className="btn d-no"
+                className={porCambio ? 'btn d-no lleno' : 'btn d-no'}
                 onClick={() => {
                   if (!motivo) {
                     ctx.toast('Elegí el motivo.');
@@ -233,13 +237,18 @@ export function FichaProceso({
                   } else noAvanza(x, motivo, ctx, sinMail);
                 }}
               >
-                No avanza
+                {porCambio ? 'Confirmar No avanza' : 'No avanza'}
               </button>
               {selectMover}
             </div>
+            {porCambio && (
+              <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--am)' }}>
+                ⚠ Todavía sigue en {et.t}. {motivo ? 'Falta apretar "Confirmar No avanza".' : 'Elegí el motivo y apretá "Confirmar No avanza".'}
+              </div>
+            )}
             <div className="nota-mail" style={{ marginTop: 6 }}>
               {!motivo ? (
-                sinMail ? 'Elegí el motivo y apretá No avanza. No sale ningún mail.' : 'Elegí el motivo: acá vas a ver qué mail sale, y lo podés frenar.'
+                sinMail ? 'No sale ningún mail.' : 'Elegí el motivo: acá vas a ver qué mail sale, y lo podés frenar.'
               ) : mailNoAvanza(x.etapa, motivo) ? (
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span style={sinMail ? { textDecoration: 'line-through' } : undefined}>
