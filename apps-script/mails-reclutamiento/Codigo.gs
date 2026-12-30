@@ -543,12 +543,13 @@ function armarMail(m) {
     case 'cierre_sin_respuesta':
       return { asunto: ASUNTO_CIERRE, html: cuerpoCierreSinRespuesta(primer, 'Como no recibimos respuesta dentro de los plazos del proceso, lo damos por cerrado.') };
     case 'cierre_desiste': return { asunto: ASUNTO_CIERRE, html: cuerpoCierreDesiste(primer) };
+    case 'devolucion_junior': return { asunto: ASUNTO_DEVOLUCION, html: cuerpoDevolucionJunior(primer) };
     default:           return { error: 'Tipo de mail desconocido: ' + m.tipo };
   }
 }
 
 function tiposDelPais() {
-  const tipos = ['propuesta', 'proximo', 'ultimos', 'tyc', 'comienza', 'devolucion', 'cierre_ausente', 'cierre_sin_respuesta', 'cierre_desiste'];
+  const tipos = ['propuesta', 'proximo', 'ultimos', 'tyc', 'comienza', 'devolucion', 'cierre_ausente', 'cierre_sin_respuesta', 'cierre_desiste', 'devolucion_junior'];
   if (PAIS === 'UY') tipos.splice(1, 0, 'agenda_uy');
   return tipos;
 }
@@ -890,20 +891,22 @@ function cuerpoPropuesta(primerNombre, linkAgenda) {
   return propuestaHtml(primerNombre, {
     consultorios: '<strong>Descuentos en alquiler de consultorios</strong>, para que puedas atender de forma presencial sin los costos habituales.',
     honorarios: [
-      ['Online', '$19.500 pesos argentinos'],
+      ['Online', '$21.500 pesos argentinos'],
       ['Presencial', '$30.000 pesos argentinos'],
-      ['Desde el exterior', '$25.000 pesos argentinos'],
+      ['Desde el exterior', '$26.000 pesos argentinos'],
     ],
     notaHonorarios: 'Los honorarios se actualizan en el tarifario.',
     moneda: 'pesos argentinos',
+    // Desde el 1/1/2027. Tranquilo va al valor online (es solo online); los otros
+    // dos, al promedio entre online y presencial.
     // Barras proporcionales a las sesiones del mes 3 (la más larga = 166.55px, como en el mail de Talent).
     escenarios: [
       { nombre: '&#127793; Tranquilo', desc: 'menos de 15 hs semanales disponibles · online', barra: '49.965px',
-        meses: [['1 ses', '$21.250'], ['4 ses', '$85.000'], ['6 ses', '$127.500']] },
+        meses: [['1 ses', '$21.500'], ['4 ses', '$86.000'], ['6 ses', '$129.000']] },
       { nombre: '&#11088; Estándar', desc: '15 a 20 hs semanales disponibles · online y presencial', barra: '99.93px',
-        meses: [['2 ses', '$42.500'], ['7 ses', '$148.750'], ['12 ses', '$255.000']] },
+        meses: [['2 ses', '$51.500'], ['7 ses', '$180.250'], ['12 ses', '$309.000']] },
       { nombre: '&#127807; Activo', desc: '20 hs o más disponibles · online y presencial', barra: '166.55px',
-        meses: [['4 ses', '$85.000'], ['14 ses', '$297.500'], ['20 ses', '$425.000']] },
+        meses: [['4 ses', '$103.000'], ['14 ses', '$360.500'], ['20 ses', '$515.000']] },
     ],
   },
     parrafo('Si la propuesta te interesa y querés continuar con el proceso de selección, podés agendar tu entrevista directamente acá: ' + enlace(linkAgenda, 'agendar entrevista') + '. Si por algún motivo necesitás reprogramarla, te pedimos que la canceles desde el calendario y nos escribas para contarnos el motivo, con un mínimo de 24 horas de anticipación.', 10, '1.6') +
@@ -915,20 +918,20 @@ function cuerpoPropuestaUY(primerNombre) {
   return propuestaHtml(primerNombre, {
     consultorios: '<strong>Descuentos en alquiler de consultorios</strong> en distintas zonas de Montevideo, para que puedas atender de forma presencial sin los costos habituales.',
     honorarios: [
-      ['Online', '$900 pesos uruguayos'],
-      ['Presencial', '$1.100 pesos uruguayos'],
-      ['Desde el exterior', '$1.000 pesos uruguayos'],
+      ['Online', '$950 pesos uruguayos'],
+      ['Presencial', '$1.150 pesos uruguayos'],
+      ['Desde el exterior', '$1.050 pesos uruguayos'],
     ],
     notaHonorarios: 'Los honorarios se mantienen fijos durante todo el año.',
     moneda: 'pesos uruguayos',
     // Anchos tal cual el mail de Talent de Uruguay.
     escenarios: [
       { nombre: '&#127793; Tranquilo', desc: 'menos de 15 hs semanales disponibles · online', barra: '49.9625px',
-        meses: [['1 ses', '$1.000'], ['3 ses', '$3.000'], ['5 ses', '$5.000']] },
+        meses: [['1 ses', '$950'], ['3 ses', '$2.850'], ['5 ses', '$4.750']] },
       { nombre: '&#11088; Estándar', desc: '15 a 20 hs semanales disponibles · online y presencial', barra: '99.925px',
-        meses: [['1 ses', '$1.000'], ['5 ses', '$5.000'], ['10 ses', '$10.000']] },
+        meses: [['1 ses', '$1.050'], ['5 ses', '$5.250'], ['10 ses', '$10.500']] },
       { nombre: '&#128640; Activo', desc: '20 hs semanales disponibles o más · online y presencial', barra: '166.55px',
-        meses: [['3 ses', '$3.000'], ['12 ses', '$12.000'], ['18 ses', '$18.000']] },
+        meses: [['3 ses', '$3.150'], ['12 ses', '$12.600'], ['18 ses', '$18.900']] },
     ],
   },
     tituloSeccion('Antes de agendar tu entrevista') +
@@ -1062,6 +1065,23 @@ function cuerpoCierreDesiste(primerNombre) {
     cajaNeutra(parrafo('Tomamos tu decisión y damos el proceso por cerrado. Valoramos mucho que te hayas interesado en Tu Terapia.', 0), 24) +
     divisor(24) +
     parrafo('¡Te deseamos mucho éxito en lo que sigue!', 10, '1.6') +
+    firma('Saludos,', false));
+}
+
+// Muy junior: perfiles que gustaron pero les falta recorrido. A diferencia de
+// los cierres, acá sí se deja la puerta abierta (texto aprobado por Caro el
+// 30/12/2026).
+function cuerpoDevolucionJunior(primerNombre) {
+  const hola = primerNombre ? "Hola <b>" + primerNombre + "</b>, ¿cómo estás?" : "Hola, ¿cómo estás?";
+  return marco(null,
+    saludo(hola, 20) +
+    parrafo('Antes que nada, gracias por el tiempo y la dedicación que pusiste en este proceso.', 20) +
+    divisor(24) +
+    cajaNeutra(
+      parrafo('Nos gustó conocerte y valoramos tu entusiasmo por trabajar con pacientes. En este momento avanzamos con profesionales con un poco más de recorrido clínico.', 14) +
+      parrafo('Queremos que la experiencia en Tu Terapia sea valiosa para vos y para tus pacientes, por eso te alentamos a seguir tu camino sumando formación y práctica clínica. Nos va a gustar saber de vos más adelante, cuando cuentes con un poco más de experiencia.', 0), 24) +
+    divisor(24) +
+    parrafo('Muchas gracias por tu confianza en Tu Terapia. ¡Mucho éxito!', 10, '1.6') +
     firma('Saludos,', false));
 }
 
