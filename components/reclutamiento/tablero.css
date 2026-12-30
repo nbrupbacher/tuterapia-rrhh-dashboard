@@ -180,7 +180,8 @@
 .rt .preg { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--bd); }
 .rt .preg .q { font-size: 12.5px; }
 .rt .preg .q b { color: var(--am); font-weight: 600; }
-.rt .preg input.obs { grid-column: 1 / -1; width: 100%; font-size: 12px; padding: 4px 8px; }
+.rt .preg .obs { grid-column: 1 / -1; width: 100%; font-size: 12px; line-height: 1.45; padding: 4px 8px; resize: vertical; field-sizing: content; }
+.rt .preg .obs-txt { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rt .ev { display: inline-flex; border: 1px solid var(--bd2); border-radius: 6px; overflow: hidden; }
 .rt .ev button { background: none; border: 0; border-right: 1px solid var(--bd); color: var(--t3); font-size: 11.5px; padding: 3px 8px; cursor: pointer; }
 .rt .ev button:last-child { border-right: 0; }
