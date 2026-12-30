@@ -81,7 +81,7 @@ archivado, y abre la ficha.
   marcado "No mandar mail" (caso típico: la devolución ya se mandó aparte).
 - **No avanza** desde cualquier etapa, siempre con motivo. Motivos: No
   contesta, Fuera de plazo, Propuesta económica, Presencia, No se presentó,
-  No cumple requisitos, No pasó la entrevista, Desistió, Otro.
+  No cumple requisitos, No pasó la entrevista, Muy junior, Desistió, Otro.
 - Cada cambio de etapa escribe una línea en `reclu_movimientos` (de dónde, a
   dónde, quién, cuándo). Nunca se borra: de ahí salen los tiempos.
 - **T&C**: el mail de la Matrix solo avisa que llega el contrato. El sobre de
@@ -157,9 +157,9 @@ anterior queda guardado, cuenta en Métricas y aparece en el buscador.
   Requisitos a quien se registra en la web).
 - Los Team Leaders ya no aparecen (dejan de existir en enero de 2027): las
   consultas van a Orne o Caro. En la propuesta de Argentina se suma el
-  beneficio de descuentos en consultorios (sin nombrar zonas). Las tablas de
-  "primeros tres meses" quedan como están; los honorarios de Uruguay se
-  actualizan en enero.
+  beneficio de descuentos en consultorios (sin nombrar zonas). Honorarios y
+  tablas de "primeros tres meses" actualizados al 1/1/2027: Tranquilo usa el
+  valor online; Estándar y Activo, el promedio entre online y presencial.
 - Textos: "equipo", nunca "staff"; "Términos & Condiciones", nunca
   "contrato"; "nuestro asistente". El círculo de Evaluación e Ingreso queda a
   la mitad cuando la persona ya hizo la primera de sus dos partes.
@@ -257,6 +257,7 @@ quien no se presentó o no contestó. Ahora depende del motivo
 | Motivo | Mail | Desde |
 |---|---|---|
 | No pasó la entrevista · No cumple requisitos · Presencia | Devolución del Proceso Tu Terapia | Solo Entrevista y Situacional |
+| Muy junior (buen perfil, falta recorrido) | Devolución con texto propio, deja la puerta abierta | Solo Entrevista y Situacional |
 | No se presentó | Cierre del Proceso (no pudimos concretar la entrevista) | Cualquier etapa |
 | No contesta · Fuera de plazo | Cierre del Proceso (no recibimos respuesta) | Cualquier etapa |
 | Propuesta económica · Desistió | Cierre del Proceso (gracias por avisar) | Cualquier etapa |
@@ -266,7 +267,7 @@ La ficha muestra qué mail va a salir antes de confirmar, con "No mandar mail"
 para la excepción (queda en el historial como "motivo · sin mail"). Los cierres
 no invitan a volver a postularse: pedido de Talent.
 
-La **devolución** no sale enseguida: sale 3 horas después (`horaDevolucion`),
+La **devolución** (también la de Muy junior) no sale enseguida: sale 3 horas después (`horaDevolucion`),
 para que no parezca decidida en la misma llamada. Si cae después de las 20 h
 o antes de las 9 h (hora de AR y UY), sale a las 9. Mientras espera, la ficha
 muestra "sale 17/12 19:30" y un **No mandar** que la frena. Los cierres y el
