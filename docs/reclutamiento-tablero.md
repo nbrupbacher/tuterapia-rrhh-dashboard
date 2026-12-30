@@ -75,7 +75,7 @@ archivado, y abre la ficha.
 
 - Se avanza de a una etapa. Para atrás se puede arrastrar a cualquier etapa
   anterior (también desde Comenzó), con confirmación y sin mail, para corregir
-  errores; si vuelve antes de Comenzó se destilda Perfil activado. "Corregir
+  errores; si vuelve antes de Comenzó se destilda Perfil activado. "Cambiar
   etapa (sin mail)" en la ficha permite cualquier etapa (excepciones, por
   ejemplo una UY sin comprobante). Si se elige No avanza, pide el motivo y deja
   marcado "No mandar mail" (caso típico: la devolución ya se mandó aparte).
@@ -104,6 +104,8 @@ archivado, y abre la ficha.
 - **Perfil activado** manda "Comienza la experiencia" (lleva los links de los
   grupos) y pasa sola a Comenzó. Los WhatsApp de Caro y Orne se tildan a mano
   después, en la ficha: la tarjeta de Activar perfil solo tiene el botón.
+- Entrevista: disponibilidad y modalidad se confirman contra lo que puso en el
+  form (Confirma / Cambió + nota). No cuentan para la decisión sugerida.
 - Entrevista: evaluación con 3 requisitos, 10 preguntas (Bien / A revisar /
   Mal, ★ las que pesan) y decisión final Avanza / En duda / No avanza. Se
   guarda sola. Sugerida: requisito sin cumplir → revisar; Mal en una ★ o 2
