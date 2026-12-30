@@ -10,10 +10,14 @@ import { MIN, drivePreview, esLink, fecha, primerLink } from './datos';
 // guardan acá para no volver a pedirlas al ir y volver con J / K.
 const cache = new Map<string, Record<string, string>>();
 
-function useRespuestas(id: string) {
-  const [r, setR] = useState<Record<string, string> | null>(cache.get(id) ?? null);
+export function useRespuestas(id: string | null) {
+  const [r, setR] = useState<Record<string, string> | null>(cache.get(id ?? '') ?? null);
   useEffect(() => {
     let vivo = true;
+    if (!id) {
+      setR({});
+      return;
+    }
     if (cache.has(id)) {
       setR(cache.get(id)!);
       return;
