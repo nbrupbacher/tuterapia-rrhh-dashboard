@@ -40,7 +40,8 @@ export type TipoMail =
   | 'devolucion'
   | 'cierre_ausente'
   | 'cierre_sin_respuesta'
-  | 'cierre_desiste';
+  | 'cierre_desiste'
+  | 'devolucion_junior';
 
 export type Proc = {
   id: string;
@@ -236,6 +237,7 @@ export const MOTIVOS = [
   'No se presentó',
   'No cumple requisitos',
   'No pasó la entrevista',
+  'Muy junior',
   'Desistió',
   'Otro',
 ];
@@ -371,6 +373,7 @@ export const TEXTO_MAIL: Record<TipoMail, string> = {
   cierre_ausente: 'Cierre del proceso (no se presentó)',
   cierre_sin_respuesta: 'Cierre del proceso (sin respuesta)',
   cierre_desiste: 'Cierre del proceso (gracias por avisar)',
+  devolucion_junior: 'Devolución (muy junior)',
 };
 
 /**
@@ -388,6 +391,9 @@ export function mailNoAvanza(etapa: EtapaK, motivo: string): TipoMail | null {
     case 'No cumple requisitos':
     case 'Presencia':
       return ETAPA[etapa]?.devol ? 'devolucion' : null;
+    // Buen perfil al que le falta recorrido: devolución más cálida.
+    case 'Muy junior':
+      return ETAPA[etapa]?.devol ? 'devolucion_junior' : null;
     case 'No se presentó':
       return 'cierre_ausente';
     case 'No contesta':

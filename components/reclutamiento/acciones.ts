@@ -103,7 +103,7 @@ export function noAvanza(x: Proc, motivo: string, ctx: Ctx, sinMail = false) {
     }
     const corresponde = mailNoAvanza(x.etapa, motivo);
     const mail = sinMail ? null : corresponde;
-    const salirDesde = mail === 'devolucion' ? horaDevolucion() : null;
+    const salirDesde = mail === 'devolucion' || mail === 'devolucion_junior' ? horaDevolucion() : null;
     const n = await moverEtapa(x, 'no_avanza', yo, {
       motivo: sinMail && corresponde ? `${motivo} · sin mail` : motivo,
       extra: { motivo_no_avanza: motivo, salio_en: x.etapa },
