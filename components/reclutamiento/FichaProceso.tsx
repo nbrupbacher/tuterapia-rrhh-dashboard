@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Cruce, Postulacion } from '@/lib/reclutamiento';
 import { avanzar, guardarCampos, llegoComprobante, moverAMano, noAvanza, perfilActivado, tildar } from './acciones';
-import { BloquePostulacion } from './BloquePostulacion';
+import { BloquePostulacion, useRespuestas } from './BloquePostulacion';
 import {
   CASILLA,
   ETAPA,
   ETAPAS,
   MOTIVOS,
   PREG,
+  CONFIRMA,
   REQS,
   TEXTO_MAIL,
   dias,
@@ -38,9 +39,9 @@ import { AvisoInvitada, BotonPasar } from './Traspaso';
 
 const VACIA = (id: string): Entrev => ({
   proceso_id: id,
-  requisitos: [null, null, null],
+  requisitos: Array(REQS.length + CONFIRMA.length).fill(null),
   preguntas: Array(10).fill(null),
-  observaciones: Array(10).fill(''),
+  observaciones: Array(10 + CONFIRMA.length).fill(''),
   decision_final: null,
   actualizado_por: null,
   updated_at: '',
@@ -81,6 +82,7 @@ export function FichaProceso({
   const [estadoGuardado, setEstadoGuardado] = useState<'' | 'guardando' | 'ok' | 'error'>('');
   const [verEval, setVerEval] = useState(false);
   const [dgiLink, setDgiLink] = useState('');
+  const respForm = useRespuestas(x.postulacion_id);
   const cerrarRef = useRef<HTMLButtonElement>(null);
   const motivoRef = useRef<HTMLSelectElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -171,7 +173,7 @@ export function FichaProceso({
     <select
       className="inp"
       value=""
-      aria-label="Corregir etapa"
+      aria-label="Cambiar etapa"
       onChange={(e) => {
         const a = e.target.value as EtapaK;
         // No avanza lleva motivo: en vez de moverla ya, lo pide, con el mail
@@ -185,7 +187,7 @@ export function FichaProceso({
         if (a && window.confirm(`¿Mover a ${x.nombre} a "${ETAPA[a].t}"? Es para excepciones: no sale ningún mail.`)) moverAMano(x, a, ctx);
       }}
     >
-      <option value="">Corregir etapa (sin mail)…</option>
+      <option value="">Cambiar etapa (sin mail)…</option>
       {moverOpc.map((e) => (
         <option key={e.k} value={e.k}>{e.t}</option>
       ))}
@@ -325,6 +327,42 @@ export function FichaProceso({
                   </span>
                 </div>
               ))}
+              {CONFIRMA.map(({ q, campo }, n) => {
+                const i = REQS.length + n;
+                const o = 10 + n;
+                return (
+                  <div key={campo} className="preg">
+                    <span className="q">
+                      {q}
+                      <div className="sub obs-txt">{respForm === null ? 'Cargando lo que puso…' : respForm[campo] ? `Puso: ${respForm[campo]}` : 'Sin dato en el form.'}</div>
+                    </span>
+                    <span className="ev">
+                      {(['Confirma', 'Cambió'] as const).map((t, k) => {
+                        const v = k ? 0 : 1;
+                        return (
+                          <button
+                            key={t}
+                            className={ev.requisitos[i] === v ? `on ${k ? 'y' : 'g'}` : ''}
+                            onClick={() => cambiarEv({ ...ev, requisitos: ev.requisitos.map((z, j) => (j === i ? v : z)) })}
+                          >
+                            {t}
+                          </button>
+                        );
+                      })}
+                    </span>
+                    {ev.requisitos[i] === 0 && (
+                      <textarea
+                        className="inp obs"
+                        rows={1}
+                        placeholder="¿Qué cambió?"
+                        aria-label={`Qué cambió: ${campo}`}
+                        value={ev.observaciones[o] ?? ''}
+                        onChange={(e) => cambiarEv({ ...ev, observaciones: ev.observaciones.map((z, j) => (j === o ? e.target.value : z)) })}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
             <div style={{ marginTop: 10 }}>
               <span className="lbl">Preguntas · ★ las que pesan</span>
@@ -426,6 +464,20 @@ export function FichaProceso({
                         <span className={ev.requisitos[i] === 0 ? 'dif' : 'sub'}>{ev.requisitos[i] == null ? '—' : ev.requisitos[i] ? 'Cumple' : 'No cumple'}</span>
                       </div>
                     ))}
+                    {CONFIRMA.map(({ q, campo }, n) => {
+                      const v = ev.requisitos[REQS.length + n];
+                      const nota = ev.observaciones[10 + n];
+                      return (
+                        <div key={campo} className="preg">
+                          <span className="q">
+                            {q}
+                            {respForm?.[campo] && <div className="sub obs-txt">Puso: {respForm[campo]}</div>}
+                            {v === 0 && nota && <div className="sub obs-txt">Cambió: {nota}</div>}
+                          </span>
+                          <span className="sub" style={v === 0 ? { color: 'var(--am)' } : undefined}>{v == null ? '—' : v ? 'Confirma' : 'Cambió'}</span>
+                        </div>
+                      );
+                    })}
                     {PREG.map(([q, pesa], i) => (
                       <div key={q} className="preg">
                         <span className="q">
@@ -722,9 +774,9 @@ function normalizarEv(e: Entrev | null, id: string): Entrev {
   const rellenar = <T,>(a: T[] | null | undefined, n: number, x: T) => Array.from({ length: n }, (_, i) => (a?.[i] ?? x) as T);
   return {
     ...e,
-    requisitos: rellenar(e.requisitos, 3, null as number | null),
+    requisitos: rellenar(e.requisitos, REQS.length + CONFIRMA.length, null as number | null),
     preguntas: rellenar(e.preguntas, 10, null as number | null),
-    observaciones: rellenar(e.observaciones, 10, ''),
+    observaciones: rellenar(e.observaciones, 10 + CONFIRMA.length, ''),
   };
 }
 

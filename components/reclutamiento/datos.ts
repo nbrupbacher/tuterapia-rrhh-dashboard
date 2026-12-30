@@ -263,6 +263,13 @@ export const PREG: [string, boolean, string?][] = [
   ['¿Tenés alguna pregunta sobre Tu Terapia?', false],
 ];
 export const REQS = ['¿Llegó a horario?', '¿Monotributo activo (AR) / unipersonal y RUT (UY)?', '¿De acuerdo con honorarios y propuesta?'];
+// Se confirman en la entrevista contra lo que puso en el form. Van a
+// continuación de REQS (requisitos[3], [4]) y su nota a continuación de las
+// preguntas (observaciones[10], [11]): por posición, siempre agregar al final.
+export const CONFIRMA = [
+  { q: '¿Mantiene la disponibilidad horaria?', campo: 'disponibilidad' },
+  { q: '¿Mantiene la modalidad?', campo: 'modalidad' },
+] as const;
 
 export type Etapa = {
   k: EtapaK;
@@ -580,7 +587,8 @@ export function resultado(p: Postulacion, c: Cruce): { t: string; k: 'g' | 'y' |
 // La misma regla de la planilla: requisito sin cumplir → revisar; "Mal" en una
 // ★ o 2 "Mal" → No avanza; 1 "Mal" o 3 "A revisar" → En duda; si no, Avanza.
 export function sugerida(ev: Pick<Entrev, 'requisitos' | 'preguntas'> | null): { t: string; k: '' | 'g' | 'y' | 'r' } {
-  const r = ev?.requisitos ?? [];
+  // Que cambie el horario o la modalidad no es un requisito sin cumplir.
+  const r = (ev?.requisitos ?? []).slice(0, REQS.length);
   const q = ev?.preguntas ?? [];
   const marcadas = q.filter((x) => x != null).length;
   if (!marcadas && !r.some((x) => x != null)) return { t: '—', k: '' };
